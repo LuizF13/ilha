@@ -119,3 +119,16 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18p
 .foot { color: var(--mid); font-size: 12.5px; text-align: center; padding: 4px 20px 0; }
 .demo-card { padding-top: 8px; }
 .demo-card .row { border-top: 0; }
+
+/* Mãozinha no que é clicável */
+button, .seg button, .switch, .player, .light, input[type="range"], label.switch .track { cursor: pointer; }
+button:disabled, .switch.off, .row.off * { cursor: default; }
+
+/* Botões da janela no estilo Windows (à direita, no visual da Ilha) */
+.winbtns { position: fixed; top: 0; right: 0; display: none; z-index: 6; }
+.winbtns button { width: 46px; height: 36px; display: grid; place-items: center; color: var(--ink-soft); transition: background 0.12s, color 0.12s; }
+.winbtns button i[data-icon] { width: 16px; height: 16px; }
+.winbtns button:hover { background: rgba(0, 0, 0, 0.06); }
+.winbtns button.close:hover { background: var(--ink); color: #fafafa; }
+body.wb-windows .winbtns { display: flex; }
+body.wb-windows .traffic { display: none; }

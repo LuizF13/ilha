@@ -2,7 +2,9 @@
 # Lê o controle de mídia do Windows (o mesmo das teclas de volume/mídia) e manda o estado
 # como uma linha JSON por mudança. Recebe comandos, um por linha, pela entrada padrão:
 #   play <id> | pause <id> | toggle <id> | next <id> | prev <id> | seek <id> <segundos>
+#   mute <pid,pid,...> 1|0   (silencia ou reativa só aquele app)
 # <id> é o SourceAppUserModelId da sessão (ex.: Spotify.exe, chrome, MSEdge).
+# Também manda, ~9 vezes por segundo, quais apps estão emitindo som e o nível (sessões de áudio).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -89,9 +91,66 @@ function Snapshot {
   return @{ sessions = $list; current = $current }
 }
 
+# ---------- Som de qualquer app (sessões de áudio do Windows) ----------
+$audioOk = $false
+try {
+  Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'audio.cs')))
+  $audioOk = $true
+} catch {}
+$procInfo = @{}
+function Get-ProcInfo([uint32]$procId) {
+  if ($procInfo.ContainsKey($procId)) { return $procInfo[$procId] }
+  $info = @{ name = ''; desc = ''; path = '' }
+  try {
+    $p = Get-Process -Id $procId -ErrorAction Stop
+    $info.name = $p.ProcessName
+    try { $info.desc = $p.Description } catch {}
+    try { $info.path = $p.Path } catch {}
+  } catch {}
+  $procInfo[$procId] = $info
+  return $info
+}
+$lastAudio = ''
+$lastAudioAt = [DateTime]::MinValue
+function Poll-Audio {
+  if (-not $audioOk) { return }
+  $list = @()
+  try { $snap = [IlhaAudio.Sessions]::Snapshot() } catch { return }
+  # Junta as sessões de um mesmo processo (um app pode ter várias, em vários dispositivos).
+  $byPid = @{}
+  foreach ($e in $snap) {
+    $k = [uint32]$e.Pid
+    if (-not $byPid.ContainsKey($k)) { $byPid[$k] = @{ peak = 0.0; muted = $true; active = $false } }
+    $a = $byPid[$k]
+    if ($e.Peak -gt $a.peak) { $a.peak = [double]$e.Peak }
+    if (-not $e.Muted) { $a.muted = $false }
+    if ($e.State -eq 1) { $a.active = $true }
+  }
+  foreach ($k in $byPid.Keys) {
+    $a = $byPid[$k]
+    # Só interessa quem está fazendo som agora, ou quem foi silenciado (para poder reativar).
+    if ($a.peak -lt 0.002 -and -not $a.muted) { continue }
+    if (-not $a.active -and -not $a.muted) { continue }
+    $info = Get-ProcInfo $k
+    $list += [ordered]@{ pid = $k; name = $info.name; desc = $info.desc; path = $info.path; peak = [math]::Round($a.peak, 3); muted = $a.muted }
+  }
+  $json = ConvertTo-Json -InputObject @($list) -Compress -Depth 3
+  $now = [DateTime]::UtcNow
+  if ($json -eq $script:lastAudio -and ($now - $script:lastAudioAt).TotalSeconds -lt 3) { return }
+  $script:lastAudio = $json; $script:lastAudioAt = $now
+  $out.WriteLine('{"type":"audio","data":' + $json + '}'); $out.Flush()
+}
+
 function Run-Command([string]$line) {
   $parts = $line.Trim() -split ' ', 3
   if ($parts.Count -lt 2) { return }
+  if ($parts[0] -eq 'mute') {
+    if (-not $audioOk) { return }
+    $pids = @($parts[1] -split ',' | Where-Object { $_ -match '^[0-9]+$' } | ForEach-Object { [uint32]$_ })
+    if ($pids.Count) { try { $null = [IlhaAudio.Sessions]::SetMute([uint32[]]$pids, $parts[2] -eq '1') } catch {} }
+    $script:lastAudio = ''
+    return
+  }
   $cmd = $parts[0]; $id = [Uri]::UnescapeDataString($parts[1])
   $s = Find-Session $id
   if ($null -eq $s) { return }
@@ -134,11 +193,13 @@ while ($true) {
   }
 
   # Espera até 350 ms por um comando; se chegar, executa e relê o estado na hora.
+  # Enquanto espera, lê o nível de som dos apps a cada ~110 ms.
   $deadline = [DateTime]::UtcNow.AddMilliseconds(350)
   while ($true) {
     $left = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
     if ($left -le 0) { break }
-    if ($readTask.Wait($left)) {
+    Poll-Audio
+    if ($readTask.Wait([math]::Min($left, 110))) {
       $n = $readTask.Result
       if ($n -le 0) { exit 0 }   # o app fechou: a ponte fecha junto
       $pending += [Text.Encoding]::UTF8.GetString($buf, 0, $n)

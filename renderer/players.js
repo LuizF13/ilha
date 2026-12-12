@@ -15,11 +15,18 @@
     [/discord/i, 'Discord', 'discord'],
     [/soundcloud/i, 'SoundCloud', 'soundcloud'],
     [/amazon/i, 'Amazon Music', 'amazonmusic'],
+    [/whatsapp/i, 'WhatsApp', 'whatsapp'],
+    [/telegram/i, 'Telegram', 'telegram'],
+    [/steam/i, 'Steam', 'steam'],
+    [/zoom/i, 'Zoom', 'zoom'],
+    [/teams/i, 'Microsoft Teams', 'teams'],
+    [/obs/i, 'OBS Studio', 'obs'],
+    [/roblox/i, 'Roblox', 'roblox'],
     [/zune|mediaplayer|windows/i, 'Media Player', 'windows']
   ];
   window.playerInfo = function (id) {
     for (const [re, name, brand] of PLAYERS) if (re.test(id)) return { name, brand };
-    let name = String(id || 'Player');
+    let name = String(id || 'Player').replace(/^app:/, '');
     if (name.includes('!')) name = name.split('!').pop();
     name = name.replace(/\.exe$/i, '').replace(/_[a-z0-9]{10,}$/i, '').split('.').pop();
     return { name: name.charAt(0).toUpperCase() + name.slice(1), brand: null };

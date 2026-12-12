@@ -11,6 +11,7 @@ const DEFAULTS = {
   player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
   showSeconds: false,
   hoverExpand: true,   // abrir ao passar o mouse
+  winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
   autoStartAsked: false
 };
 const SCALES = [0.9, 1, 1.15];
@@ -36,6 +37,7 @@ function config() {
 function setConfig(patch) {
   const next = { ...config() };
   if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
+  if ('winButtons' in patch && (patch.winButtons === 'mac' || patch.winButtons === 'windows')) next.winButtons = patch.winButtons;
   if ('hpos' in patch && ['left', 'center', 'right'].includes(patch.hpos)) next.hpos = patch.hpos;
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));

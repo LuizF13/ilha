@@ -2,7 +2,7 @@
 // e lê o controle de mídia do Windows (Spotify, navegadores e outros players).
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
-const { nativeImage, shell } = require('electron');
+const { app, nativeImage, shell } = require('electron');
 const path = require('path');
 
 const bus = new EventEmitter();
@@ -11,6 +11,12 @@ let stopped = false;
 let lastState = null;
 let restartDelay = 1000;
 const artCache = new Map(); // id -> { id, rev, url }
+let lastAudio = [];
+let ownCache = { at: 0, set: new Set() };
+function ownPids() { // processos da própria Ilha (lidos a cada 3 s, não a cada leitura de som)
+  if (Date.now() - ownCache.at > 3000) ownCache = { at: Date.now(), set: new Set(app.getAppMetrics().map((m) => m.pid)) };
+  return ownCache.set;
+}
 
 function scriptPath() {
   // Dentro do instalador o script fica fora do pacote .asar para o PowerShell conseguir ler.
@@ -26,6 +32,11 @@ function handleLine(line) {
     lastState = { ...msg.data, at: Date.now() };
     if (!Array.isArray(lastState.sessions)) lastState.sessions = lastState.sessions ? [lastState.sessions] : [];
     bus.emit('state', lastState);
+  } else if (msg.type === 'audio') {
+    // Apps fazendo som (sessões de áudio). A própria Ilha fica de fora (o alarme do timer, por exemplo).
+    const own = ownPids();
+    lastAudio = (Array.isArray(msg.data) ? msg.data : []).filter((a) => a && !own.has(a.pid) && a.pid !== process.pid);
+    bus.emit('audio', lastAudio);
   } else if (msg.type === 'art') {
     let url = null;
     if (msg.data) {
@@ -81,6 +92,13 @@ function command(cmd, id, arg) {
   proc.stdin.write(line + '\n');
 }
 
+// Silencia (ou reativa) só um app, pelo volume da sessão de áudio dele.
+function mute(pids, on) {
+  if (!proc || !Array.isArray(pids)) return;
+  const list = pids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (list.length) proc.stdin.write(`mute ${list.join(',')} ${on ? 1 : 0}\n`);
+}
+
 // Traz o player para a frente (para curtir/salvar a música lá, já que o Windows não oferece isso).
 function focusPlayer(id) {
   if (typeof id !== 'string') return false;
@@ -97,7 +115,8 @@ function focusPlayer(id) {
 }
 
 module.exports = {
-  start, stop, command, focusPlayer,
+  start, stop, command, focusPlayer, mute,
+  audio: () => lastAudio,
   on: (ev, fn) => bus.on(ev, fn),
   last: () => lastState,
   arts: () => [...artCache.values()]

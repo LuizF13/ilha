@@ -12,7 +12,12 @@ contextBridge.exposeInMainWorld('ilha', {
     focus: (id) => invoke('media:focus', id),
     sessions: () => invoke('media:sessions'),
     onState: (fn) => on('media:state', fn),
-    onArt: (fn) => on('media:art', fn)
+    onArt: (fn) => on('media:art', fn),
+    onAudio: (fn) => on('media:audio', fn),
+    audio: () => invoke('media:audio'),
+    mute: (pids, on) => ipcRenderer.send('media:mute', pids, on),
+    appIcon: (exe) => invoke('media:appIcon', exe),
+    focusApp: (name) => invoke('media:focusApp', name)
   },
   config: { get: () => invoke('config:get'), set: (patch) => invoke('config:set', patch), on: (fn) => on('config', fn) },
   shelf: {
@@ -23,6 +28,9 @@ contextBridge.exposeInMainWorld('ilha', {
     reveal: (p) => invoke('shelf:reveal', p),
     icon: (p) => invoke('shelf:icon', p),
     drag: (p) => ipcRenderer.send('shelf:drag', p),
+    dragMany: (paths) => ipcRenderer.send('shelf:dragMany', paths),
+    copyPath: (p) => invoke('shelf:copyPath', p),
+    zip: (p) => invoke('shelf:zip', p),
     on: (fn) => on('shelf', fn),
     // Caminho real de um arquivo solto na ilha (o arquivo não é copiado).
     pathFor: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } }

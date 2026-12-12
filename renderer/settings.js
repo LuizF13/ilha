@@ -14,6 +14,7 @@ window.addEventListener('focus', () => document.body.classList.remove('blurred')
 
 let cfg = {};
 let sessions = [];
+let audioApps = new Map(); // nome do processo -> { name, muted, at }
 
 async function save(patch) {
   const r = await api.config.set(patch);
@@ -33,6 +34,9 @@ function paint() {
   document.querySelectorAll('#offsetPresets button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(off.value)));
   $('offsetText').textContent = docked ? 'Só vale quando a ilha está flutuando.' : `${off.value} pontos abaixo da borda da tela.`;
   $('showSeconds').checked = !!cfg.showSeconds;
+  const wb = cfg.winButtons === 'windows' ? 'windows' : 'mac';
+  document.body.classList.toggle('wb-windows', wb === 'windows');
+  document.querySelectorAll('#winButtons button').forEach((b) => b.classList.toggle('active', b.dataset.v === wb));
   $('hoverExpand').checked = !!cfg.hoverExpand;
   $('autoStart').checked = !!cfg.autoStart;
   $('autoSwitch').classList.toggle('off', !cfg.packaged);
@@ -50,7 +54,13 @@ function paintPlayers() {
     const what = s.title ? `${s.status === 4 ? 'Tocando' : 'Pausado'}: ${s.title}${s.artist ? ' · ' + s.artist : ''}` : 'Aberto agora';
     items.push({ id: s.id, name: `Sempre ${info.name}`, desc: what });
   }
-  if (fixed && !sessions.some((s) => s.id === fixed)) {
+  // Apps fazendo som (Discord, WhatsApp, jogos...) que não estão no controle de mídia.
+  const norm = (x) => String(x || '').toLowerCase().replace(/\.exe$/, '');
+  for (const [k, a] of audioApps) {
+    if (sessions.some((s) => norm(s.id) === k || (k.length > 3 && norm(s.id).includes(k)))) continue;
+    items.push({ id: 'app:' + k, name: `Sempre ${a.name}`, desc: a.muted ? 'Silenciado' : 'Fazendo som agora' });
+  }
+  if (fixed && !items.some((it) => it.id === fixed)) {
     items.push({ id: fixed, name: `Sempre ${window.playerInfo(fixed).name}`, desc: 'Fechado agora. Enquanto estiver fechado, a ilha usa o automático.' });
   }
   const html = items.map((it) => {
@@ -83,6 +93,10 @@ $('hpos').addEventListener('click', (e) => {
   if (b) save({ hpos: b.dataset.v });
 });
 $('demoBtn').addEventListener('click', () => api.demo());
+$('winButtons').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (b) save({ winButtons: b.dataset.v });
+});
 $('offsetPresets').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (b) save({ offsetY: Number(b.dataset.v) });
@@ -92,6 +106,15 @@ $('hoverExpand').addEventListener('change', (e) => save({ hoverExpand: e.target.
 $('autoStart').addEventListener('change', (e) => save({ autoStart: e.target.checked }));
 
 // Mídia
+api.media.onAudio((list) => {
+  const now = Date.now();
+  for (const a of Array.isArray(list) ? list : []) {
+    const k = String(a.name || '').toLowerCase().replace(/\.exe$/, '');
+    if (k) audioApps.set(k, { name: a.desc || a.name, muted: !!a.muted, at: now });
+  }
+  for (const [k, a] of audioApps) if (now - a.at > 15000) audioApps.delete(k);
+  paintPlayers();
+});
 api.media.onState((s) => { sessions = Array.isArray(s.sessions) ? s.sessions : []; paintPlayers(); });
 api.media.sessions().then((r) => { if (r.ok && r.data) { sessions = r.data.sessions || []; paintPlayers(); } });
 

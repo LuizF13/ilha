@@ -44,6 +44,19 @@
             <span>Toque algo no Spotify, YouTube ou outro player e ele aparece aqui.</span>
           </div>
         </div>
+        <div class="m-audio hidden" id="mAudio">
+          <div class="m-top">
+            <div class="m-art app" id="aIcon"></div>
+            <div class="m-text">
+              <div class="m-title mq" id="aName"></div>
+              <div class="m-artist" id="aState">Fazendo som agora</div>
+              <div class="m-source">Som do app (áudio do Windows)</div>
+            </div>
+            <button class="icon-btn m-open" id="aOpen" title="Abrir o app"><i data-icon="open"></i></button>
+          </div>
+          <div class="meter" id="aMeter"></div>
+          <div class="m-controls"><button class="pill-btn" id="aMute"></button></div>
+        </div>
         <div class="m-full" id="mFull">
           <div class="m-top">
             <div class="m-art" id="mArt"><i data-icon="music"></i></div>
@@ -114,9 +127,19 @@
         </div>
         <div class="shelf hidden" id="shList"></div>
         <footer class="sh-foot hidden" id="shFoot">
-          <span>Clique para abrir · arraste para levar</span>
-          <button class="link-btn" id="shClear">Limpar</button>
+          <span id="shHint">Clique para abrir · arraste para levar</span>
+          <div class="foot-btns">
+            <span class="drag-all" id="shDragAll" draggable="true" title="Arraste para levar todos os arquivos de uma vez">Arrastar tudo</span>
+            <button class="link-btn" id="shClear">Limpar</button>
+          </div>
         </footer>
+        <div class="ctx hidden" id="shMenu">
+          <button data-act="open"><i data-icon="open"></i>Abrir</button>
+          <button data-act="reveal"><i data-icon="folder"></i>Mostrar na pasta</button>
+          <button data-act="copy"><i data-icon="copy"></i>Copiar o caminho</button>
+          <button data-act="zip"><i data-icon="zip"></i>Compactar em .zip</button>
+          <button data-act="remove"><i data-icon="trash"></i>Tirar da prateleira</button>
+        </div>
         <div class="drop-hint" id="dropHint"><i data-icon="download"></i> Solte para guardar na prateleira</div>
       </section>
     </div>

@@ -19,8 +19,14 @@ let compactSize = { w: 150 };
 // ---------- Players ----------
 const playerInfo = window.playerInfo;
 const brandIcon = (id) => {
+  // App fazendo som: o ícone do próprio programa (do .exe), quando já carregou.
+  if (String(id).startsWith('app:')) {
+    const st = audioState.get(id.slice(4));
+    const url = st && appIcons.get(st.path);
+    if (url) return `<img class="appicon" src="${url}" alt="">`;
+  }
   const svg = window.brandSvg(id);
-  return svg ? `<span class="brand">${svg}</span>` : icon('music');
+  return svg ? `<span class="brand">${svg}</span>` : icon(String(id).startsWith('app:') ? 'volume' : 'music');
 };
 
 // ---------- Estado da mídia ----------
@@ -53,18 +59,102 @@ api.media.onState((s) => {
 });
 api.media.onArt((a) => { arts.set(a.id, a); render(); });
 
+// ---------- Som de qualquer app (Discord, WhatsApp, jogos, navegador...) ----------
+// Vem das sessões de áudio do Windows: quem está fazendo som, o nível e se está silenciado.
+const audioState = new Map(); // nome do processo -> { procName, name, path, pids, peak, muted, lastLoud, loudStart }
+const appIcons = new Map();   // caminho do .exe -> ícone
+const HOLD = 6000;            // continua "tocando" por 6 s depois do último som (pausas numa conversa)
+const LOUD = 0.012;
+const normName = (x) => String(x || '').toLowerCase().replace(/\.exe$/, '');
+function smtcFor(procName) {
+  return sessions.find((x) => { const id = normName(x.id); return id === procName || (procName.length > 3 && id.includes(procName)); });
+}
+function updateAudio(list) {
+  const now = Date.now();
+  const groups = new Map();
+  for (const a of Array.isArray(list) ? list : []) {
+    const k = normName(a.name) || 'pid' + a.pid;
+    let g = groups.get(k);
+    if (!g) { g = { procName: k, name: a.desc || a.name || k, path: a.path || '', pids: [], peak: 0, muted: true }; groups.set(k, g); }
+    g.pids.push(a.pid);
+    g.peak = Math.max(g.peak, Number(a.peak) || 0);
+    if (!a.muted) g.muted = false;
+    if (!g.path && a.path) g.path = a.path;
+  }
+  for (const [k, g] of groups) {
+    const st = audioState.get(k) || { lastLoud: 0, loudStart: 0 };
+    Object.assign(st, g);
+    if (g.peak > LOUD) {
+      if (now - st.lastLoud > HOLD) {
+        st.loudStart = now;
+        // Começou um som novo: no automático, ele passa a aparecer.
+        if (manualPick && manualPick !== 'app:' + k && !String(manualPick).startsWith('app:' + k)) manualPick = null;
+      }
+      st.lastLoud = now;
+    }
+    audioState.set(k, st);
+    if (st.path && !appIcons.has(st.path)) {
+      appIcons.set(st.path, null);
+      api.media.appIcon(st.path).then((r) => { if (r.ok && r.data) { appIcons.set(st.path, r.data); lastCompactKey = ''; render(); } });
+    }
+  }
+  for (const [k, st] of audioState) {
+    if (groups.has(k)) continue;
+    st.peak = 0;
+    if (now - st.lastLoud > HOLD) audioState.delete(k);
+  }
+  render();
+  updateMeters();
+}
+api.media.onAudio(updateAudio);
+api.media.audio().then((r) => { if (r.ok) updateAudio(r.data); });
+
+// Apps fazendo som que não aparecem no controle de mídia (ou cujo player está pausado lá).
+function audioSources() {
+  const now = Date.now();
+  const out = [];
+  for (const st of audioState.values()) {
+    const m = smtcFor(st.procName);
+    // Já aparece como player (com capa e controles); só vira item separado se fizer som com o player pausado.
+    if (m && (m.status === 4 || st.peak <= LOUD)) continue;
+    const loud = now - st.lastLoud < HOLD;
+    if (!loud && !st.muted) continue;
+    out.push({
+      id: 'app:' + st.procName, kind: 'audio', title: st.name, artist: '', status: loud && !st.muted ? 4 : 5,
+      duration: 0, position: 0, updated: now, canPrev: false, canNext: false, canSeek: false, st
+    });
+  }
+  return out;
+}
+const sources = () => [...sessions, ...audioSources()];
+const startedAt = (x) => (x.kind === 'audio' ? x.st.loudStart : playStarted.get(x.id) || 0);
+// Nível de som (0 a 1, em escala de ouvido) de um player ou app, quando o Windows informa.
+function levelFor(x) {
+  if (!x) return null;
+  let peak = null;
+  if (x.kind === 'audio') peak = x.st.peak;
+  else {
+    const id = normName(x.id);
+    for (const st of audioState.values()) if (st.procName === id || (st.procName.length > 3 && id.includes(st.procName))) peak = Math.max(peak || 0, st.peak);
+  }
+  if (peak == null) return null;
+  if (peak <= 0.0005) return 0;
+  return Math.max(0, Math.min(1, (20 * Math.log10(peak) + 48) / 44));
+}
+
 function chosen() {
-  if (!sessions.length) return null;
+  const all = sources();
+  if (!all.length) return null;
   if (cfg.player && cfg.player !== 'auto') {
-    const fixed = sessions.find((s) => s.id === cfg.player);
+    const fixed = all.find((s) => s.id === cfg.player);
     if (fixed) return fixed;
   }
-  if (manualPick) { const m = sessions.find((s) => s.id === manualPick); if (m) return m; manualPick = null; }
-  const playing = sessions.filter((s) => s.status === 4);
-  if (playing.length) return playing.sort((a, b) => (playStarted.get(b.id) || 0) - (playStarted.get(a.id) || 0))[0];
-  const prev = sessions.find((s) => s.id === shownId);
+  if (manualPick) { const m = all.find((s) => s.id === manualPick); if (m) return m; manualPick = null; }
+  const playing = all.filter((s) => s.status === 4);
+  if (playing.length) return playing.sort((a, b) => startedAt(b) - startedAt(a))[0];
+  const prev = all.find((s) => s.id === shownId);
   if (prev) return prev;
-  return sessions.find((s) => s.title) || sessions[0];
+  return sessions.find((s) => s.title) || all[0];
 }
 const isPlaying = (s) => s && s.status === 4;
 function livePos(s) {
@@ -280,7 +370,7 @@ function renderShelf() {
   $('shList').innerHTML = shelf.map((f, i) => `
     <div class="file${f.exists ? '' : ' missing'}" draggable="${f.exists}" data-i="${i}" title="${esc(f.path)}${f.exists ? '' : ' (não encontrado)'}">
       <div class="acts">
-        <button data-act="reveal" title="Mostrar na pasta">${icon('folder')}</button>
+        <button data-act="menu" title="Mais opções">${icon('dots')}</button>
         <button data-act="remove" title="Tirar da prateleira">${icon('closeLine')}</button>
       </div>
       ${iconUrls.get(f.path) ? `<img src="${iconUrls.get(f.path)}" alt="">` : `<span class="ph">${icon('file')}</span>`}
@@ -300,9 +390,68 @@ $('shList').addEventListener('click', async (e) => {
   if (!f) return;
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'remove') return api.shelf.remove(f.path);
-  if (act === 'reveal') return api.shelf.reveal(f.path);
+  if (act === 'menu') return openShelfMenu(Number(tile.dataset.i), e.target.closest('button'));
   const r = await api.shelf.open(f.path);
-  if (!r.ok) tile.classList.add('missing');
+  if (!r.ok) { tile.classList.add('missing'); shelfNote(r.error); }
+});
+// Menu de cada arquivo: botão "⋯" ou botão direito.
+let menuIndex = -1;
+$('shList').addEventListener('contextmenu', (e) => {
+  const tile = e.target.closest('.file');
+  if (!tile) return;
+  e.preventDefault();
+  openShelfMenu(Number(tile.dataset.i), tile);
+});
+function openShelfMenu(i, anchor) {
+  const f = shelf[i];
+  if (!f) return;
+  menuIndex = i;
+  const menu = $('shMenu');
+  const pane = document.querySelector('.pane[data-pane="shelf"]').getBoundingClientRect();
+  const r = anchor.getBoundingClientRect();
+  menu.classList.remove('hidden');
+  menu.querySelectorAll('[data-act]').forEach((b) => { b.disabled = !f.exists && b.dataset.act !== 'remove'; });
+  const mw = menu.offsetWidth;
+  const mh = menu.offsetHeight;
+  menu.style.left = Math.max(0, Math.min(pane.width - mw, r.left - pane.left)) + 'px';
+  menu.style.top = Math.max(0, Math.min(pane.height - mh, r.top - pane.top + 8)) + 'px';
+}
+function closeShelfMenu() { $('shMenu').classList.add('hidden'); menuIndex = -1; }
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#shMenu') && !e.target.closest('[data-act="menu"]')) closeShelfMenu(); });
+$('shMenu').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]');
+  const f = shelf[menuIndex];
+  closeShelfMenu();
+  if (!b || !f) return;
+  const act = b.dataset.act;
+  if (act === 'open') { const r = await api.shelf.open(f.path); if (!r.ok) shelfNote(r.error); }
+  if (act === 'reveal') api.shelf.reveal(f.path);
+  if (act === 'copy') { await api.shelf.copyPath(f.path); shelfNote('Caminho copiado.'); }
+  if (act === 'remove') api.shelf.remove(f.path);
+  if (act === 'zip') {
+    shelfNote('Compactando…', true);
+    const r = await api.shelf.zip(f.path);
+    shelfNote(r.ok ? 'Pronto: ' + r.data.split(/[\\/]/).pop() : r.error);
+  }
+});
+// Aviso curtinho no rodapé da prateleira.
+let noteTimer = null;
+function shelfNote(text, keep) {
+  const el = $('shHint');
+  el.textContent = text || 'Não deu certo.';
+  el.classList.add('note');
+  clearTimeout(noteTimer);
+  if (!keep) noteTimer = setTimeout(() => { el.textContent = HINT; el.classList.remove('note'); }, 2600);
+}
+const HINT = 'Clique para abrir · arraste para levar';
+// Arrastar todos de uma vez.
+$('shDragAll').addEventListener('dragstart', (e) => {
+  e.preventDefault();
+  const paths = shelf.filter((f) => f.exists).map((f) => f.path);
+  if (!paths.length) return;
+  draggingOut = true;
+  setTimeout(() => { draggingOut = false; }, 1500);
+  api.shelf.dragMany(paths);
 });
 let draggingOut = false;
 $('shList').addEventListener('dragstart', (e) => {
@@ -749,12 +898,13 @@ function renderCompact() {
 
   if (playing) {
     const art = arts.get(s.id);
+    const live = levelFor(s) != null; // o Windows informa o nível real: as barrinhas seguem o som
     left = art && art.url ? `<span class="c-art" style="background-image:url('${art.url}')"></span>` : brandIcon(s.id);
     center = `<div class="mq" id="cTitle"></div>`;
     centerLeft = true;
-    right = counter || `<span class="eq on"><span></span><span></span><span></span><span></span></span>`;
-    w = counter ? 300 : 260;
-    key = `play|${s.id}|${art && art.rev}|${counter ? (tActive ? 't' : 'w') : 'eq'}`;
+    right = counter || `<span class="eq ${live ? 'live' : 'on'}" id="cEq"><span></span><span></span><span></span><span></span></span>`;
+    w = counter ? 300 : s.kind === 'audio' ? 220 : 260;
+    key = `play|${s.id}|${art && art.rev}|${counter ? (tActive ? 't' : 'w') : 'eq' + live}|${s.kind === 'audio' ? appIcons.get(s.st.path) ? 'i' : '-' : ''}`;
   } else if (tActive || swOn) {
     left = icon(tActive ? 'timerBold' : 'stopwatchBold');
     center = `<span class="muted">${tActive ? 'Timer' : 'Cronômetro'}</span>`;
@@ -779,6 +929,7 @@ function renderCompact() {
     setCompactWidth(w);
   }
   if (playing) setMarquee($('cTitle'), s.title + (s.artist ? ' · ' + s.artist : ''));
+  if (playing) updateMeters();
   const clock = $('cClock'); if (clock) clock.textContent = clockText();
   const count = $('cCount'); if (count) count.textContent = tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false);
 }
@@ -794,13 +945,18 @@ function renderMedia() {
 
   // Seletor de players (quando há mais de um)
   const players = $('players');
-  const showPlayers = sessions.length > 1 && tab === 'media';
+  const all = sources();
+  const showPlayers = all.length > 1 && tab === 'media';
   players.classList.toggle('hidden', !showPlayers);
   if (showPlayers) {
-    const html = sessions.map((x) => `<button data-id="${esc(x.id)}" class="${x.id === shownId ? 'active' : ''}${isPlaying(x) ? ' playing' : ''}" title="${esc(playerInfo(x.id).name)}${x.title ? ' — ' + esc(x.title) : ''}">${brandIcon(x.id)}</button>`).join('');
+    const html = all.map((x) => `<button data-id="${esc(x.id)}" class="${x.id === shownId ? 'active' : ''}${isPlaying(x) ? ' playing' : ''}" title="${esc(playerInfo(x.id).name)}${x.title ? ' — ' + esc(x.title) : ''}">${brandIcon(x.id)}</button>`).join('');
     if (players.dataset.html !== html) { players.innerHTML = html; players.dataset.html = html; }
   }
+  const isAudio = !!s && s.kind === 'audio';
+  $('mAudio').classList.toggle('hidden', !isAudio);
+  if (isAudio) $('mFull').classList.add('hidden');
   if (!s || mode !== 'expanded' || tab !== 'media') return;
+  if (isAudio) { renderAudioPane(s); return; }
 
   setMarquee($('mTitle'), s.title || 'Sem título');
   setMarquee($('mArtist'), s.artist || s.album || playerInfo(s.id).name);
@@ -843,6 +999,43 @@ function render() {
   renderMedia();
 }
 
+// Cartão de um app fazendo som: ícone, nome, nível ao vivo, silenciar só ele e abrir o app.
+function renderAudioPane(s) {
+  const st = s.st;
+  const iconHtml = brandIcon(s.id);
+  if ($('aIcon').dataset.html !== iconHtml) { $('aIcon').innerHTML = iconHtml; $('aIcon').dataset.html = iconHtml; }
+  setMarquee($('aName'), st.name);
+  $('aState').textContent = st.muted ? 'Silenciado pela Ilha' : s.status === 4 ? 'Fazendo som agora' : 'Em silêncio';
+  const want = st.muted ? 'on' : 'off';
+  if ($('aMute').dataset.state !== want) {
+    $('aMute').dataset.state = want;
+    $('aMute').innerHTML = st.muted ? `${icon('volume')} Ativar o som` : `${icon('mute')} Silenciar ${esc(window.playerInfo('app:' + st.procName).brand ? window.playerInfo('app:' + st.procName).name : 'este app')}`;
+  }
+  updateMeters();
+}
+const meterBars = [];
+(function buildMeter() {
+  const m = $('aMeter');
+  for (let i = 0; i < 32; i++) { const b = document.createElement('span'); m.appendChild(b); meterBars.push(b); }
+})();
+// Barrinhas: na pílula seguem o nível real; no cartão, um medidor de nível.
+function updateMeters() {
+  const s = chosen();
+  const lvl = levelFor(s);
+  const eq = document.getElementById('cEq');
+  if (eq && eq.classList.contains('live')) {
+    const shape = [0.55, 1, 0.75, 0.45];
+    [...eq.children].forEach((b, i) => {
+      const v = lvl ? Math.max(0.18, Math.min(1, lvl * shape[i] * (0.75 + Math.random() * 0.5))) : 0.18;
+      b.style.transform = `scaleY(${v.toFixed(2)})`;
+    });
+  }
+  if (s && s.kind === 'audio' && mode === 'expanded') {
+    const on = Math.round((lvl || 0) * meterBars.length);
+    meterBars.forEach((b, i) => b.classList.toggle('on', i < on));
+  }
+}
+
 // ---------- Controles de mídia ----------
 const cur = () => chosen();
 $('cPlay').onclick = () => {
@@ -869,6 +1062,16 @@ $('mBar').addEventListener('click', (e) => {
   seekTo(s, ((e.clientX - r.left) / r.width) * s.duration);
 });
 $('mOpen').onclick = () => { const s = cur(); if (s) api.media.focus(s.id); };
+$('aMute').onclick = () => {
+  const s = cur();
+  if (!s || s.kind !== 'audio') return;
+  const st = s.st;
+  st.muted = !st.muted;      // otimista: o Windows confirma na próxima leitura
+  manualPick = s.id;         // continua mostrando este app, para dar para reativar
+  api.media.mute(st.pids, st.muted);
+  render();
+};
+$('aOpen').onclick = () => { const s = cur(); if (s && s.kind === 'audio') api.media.focusApp(s.st.procName); };
 $('players').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-id]');
   if (!b) return;

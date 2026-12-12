@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard } = require('electron');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const media = require('./media');
@@ -176,6 +177,7 @@ function autoStartOn() {
 // ---------- Mídia ----------
 media.on('state', (s) => broadcast('media:state', s));
 media.on('art', (a) => sendIsland('media:art', a));
+media.on('audio', (list) => broadcast('media:audio', list));
 
 // ---------- IPC ----------
 const safe = (fn) => async (e, ...args) => {
@@ -209,6 +211,20 @@ setInterval(hitTest, 33);
 ipcMain.on('media:cmd', (_e, cmd, id, arg) => media.command(cmd, id, arg));
 ipcMain.handle('media:focus', safe((_e, id) => media.focusPlayer(id)));
 ipcMain.handle('media:sessions', safe(() => media.last()));
+ipcMain.handle('media:audio', safe(() => media.audio()));
+ipcMain.on('media:mute', (_e, pids, on) => media.mute(pids, on));
+// Ícone do programa que está fazendo som (do próprio .exe).
+const appIconCache = new Map();
+ipcMain.handle('media:appIcon', safe(async (_e, exe) => {
+  if (typeof exe !== 'string' || !/\.exe$/i.test(exe)) return null;
+  if (appIconCache.has(exe)) return appIconCache.get(exe);
+  let url = null;
+  try { const img = await app.getFileIcon(exe, { size: 'large' }); if (!img.isEmpty()) url = img.toDataURL(); } catch { url = null; }
+  appIconCache.set(exe, url);
+  return url;
+}));
+// Abre o app que está fazendo som (traz a janela dele para a frente).
+ipcMain.handle('media:focusApp', safe((_e, name) => media.focusPlayer(String(name || '') + '.exe')));
 
 ipcMain.handle('config:get', safe(() => ({ ...config(), autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() })));
 ipcMain.handle('config:set', safe((_e, patch) => {
@@ -243,6 +259,37 @@ async function fileIcon(p) {
   return img;
 }
 ipcMain.handle('shelf:icon', safe(async (_e, p) => { const img = await fileIcon(p); return img ? img.toDataURL() : null; }));
+ipcMain.handle('shelf:copyPath', safe((_e, p) => { clipboard.writeText(String(p || '')); return true; }));
+// Compacta em .zip na mesma pasta do arquivo (tudo no computador, nada vai para a internet).
+ipcMain.handle('shelf:zip', safe(async (_e, p) => {
+  if (typeof p !== 'string' || !fs.existsSync(p)) throw new Error('O arquivo não está mais nesse lugar.');
+  const dir = path.dirname(p);
+  const isDir = fs.statSync(p).isDirectory();
+  const base = isDir ? path.basename(p) : path.parse(p).name;
+  let dst = path.join(dir, base + '.zip');
+  for (let i = 2; fs.existsSync(dst); i++) dst = path.join(dir, `${base} (${i}).zip`);
+  await new Promise((resolve, reject) => {
+    // Os caminhos vão por variável de ambiente, nunca colados no comando.
+    const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command',
+      "$ErrorActionPreference='Stop'; Compress-Archive -LiteralPath $env:ILHA_SRC -DestinationPath $env:ILHA_DST -CompressionLevel Optimal"],
+    { windowsHide: true, env: { ...process.env, ILHA_SRC: p, ILHA_DST: dst } });
+    let err = '';
+    ps.stderr.on('data', (d) => { err += d; });
+    const t = setTimeout(() => { ps.kill(); reject(new Error('Demorou demais para compactar.')); }, 10 * 60000);
+    ps.on('close', (code) => { clearTimeout(t); if (code === 0 && fs.existsSync(dst)) resolve(); else reject(new Error(/acesso|access/i.test(err) ? 'Sem permissão para criar o .zip nessa pasta.' : 'Não deu para compactar esse arquivo.')); });
+    ps.on('error', (e2) => { clearTimeout(t); reject(e2); });
+  });
+  const s = store.addShelf([dst]);
+  broadcast('shelf', s);
+  return dst;
+}));
+// Arrastar vários de uma vez (para o Explorador, Discord, WhatsApp Web...).
+ipcMain.on('shelf:dragMany', async (e, paths) => {
+  const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && fs.existsSync(p));
+  if (!list.length) return;
+  const img = (await fileIcon(list[0])) || nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png'));
+  e.sender.startDrag({ file: list[0], files: list, icon: img.getSize().width > 64 ? img.resize({ width: 64 }) : img });
+});
 ipcMain.on('shelf:drag', async (e, p) => {
   if (!p || !fs.existsSync(p)) return;
   const img = (await fileIcon(p)) || nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png'));

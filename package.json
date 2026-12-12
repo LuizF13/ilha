@@ -1,7 +1,7 @@
 {
   "name": "ilha",
   "productName": "Ilha",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ilha - uma ilha dinâmica no topo da tela: música, timer, cronômetro e prateleira de arquivos.",
   "main": "src/main.js",
   "author": "Leve",
@@ -29,7 +29,8 @@
       "package.json"
     ],
     "asarUnpack": [
-      "src/media.ps1"
+      "src/media.ps1",
+      "src/audio.cs"
     ],
     "win": {
       "target": "nsis",

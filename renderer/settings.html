@@ -13,6 +13,10 @@
       <button class="light min" data-win="minimize" aria-label="Minimizar"><span>−</span></button>
       <button class="light max" disabled aria-hidden="true"><span>+</span></button>
     </div>
+    <div class="winbtns no-drag">
+      <button data-win="minimize" aria-label="Minimizar" title="Minimizar"><i data-icon="minimize"></i></button>
+      <button data-win="close" class="close" aria-label="Fechar" title="Fechar"><i data-icon="winClose"></i></button>
+    </div>
   </div>
 
   <main class="scroller">
@@ -63,6 +67,13 @@
       <div class="row">
         <div class="label"><i data-icon="clock"></i><div><b>Mostrar os segundos</b><span>No relógio da ilha recolhida.</span></div></div>
         <label class="switch"><input type="checkbox" id="showSeconds"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="display"></i><div><b>Botões desta janela</b><span>Fechar e minimizar como no macOS (bolinhas coloridas) ou como no Windows (à direita).</span></div></div>
+        <div class="seg" id="winButtons">
+          <button data-v="mac">macOS</button>
+          <button data-v="windows">Windows</button>
+        </div>
       </div>
       <div class="row">
         <div class="label"><i data-icon="cursor"></i><div><b>Abrir ao passar o mouse</b><span>Desligado, a ilha só abre com um clique.</span></div></div>

@@ -48,7 +48,14 @@ const WANT = {
   swap: 'transfer-horizontal-linear',
   magnet: 'magnet-linear',
   demo: 'play-circle-linear',
-  place: 'align-top-linear'
+  place: 'align-top-linear',
+  volume: 'volume-loud-linear',
+  mute: 'volume-cross-linear',
+  copy: 'copy-linear',
+  zip: 'zip-file-linear',
+  dots: 'menu-dots-bold',
+  minimize: 'minus-linear',
+  winClose: 'close-linear'
 };
 
 // Marcas dos players mais comuns (monocromáticas, combinam com a ilha preta).
@@ -67,7 +74,15 @@ const BRANDS = {
   discord: 'discord',
   soundcloud: 'soundcloud',
   amazonmusic: 'amazonmusic',
-  windows: 'windows'
+  windows: 'windows',
+  whatsapp: 'whatsapp',
+  telegram: 'telegram',
+  steam: 'steam',
+  zoom: 'zoom',
+  teams: 'microsoftteams',
+  obs: 'obsstudio',
+  twitch: 'twitch',
+  roblox: 'roblox'
 };
 
 function lookup(set, name) {

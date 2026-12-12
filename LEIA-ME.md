@@ -3,12 +3,13 @@
 Uma pílula preta no topo da tela, no estilo do iPhone. App oficial do Leve.
 
 - **Música:** mostra a capa e o nome da música que está tocando (Spotify, YouTube no navegador e qualquer player que apareça no controle de mídia do Windows). Passe o mouse para abrir o cartão com barra de progresso e os botões voltar faixa, -10 s, tocar/pausar, +10 s e próxima.
+- **Som de qualquer app:** além dos players, mostra qualquer app que esteja fazendo som (Discord, WhatsApp, jogos, navegador...) com o ícone do próprio programa e barrinhas que seguem o volume real. No cartão: nível do som, silenciar só aquele app e abrir o app.
 - **Vários players:** troca sozinha para o que começou a tocar por último. Dá para escolher um na própria ilha ou fixar um nas configurações.
 - **Timer e cronômetro:** o tempo aparece na pílula enquanto conta; o timer toca um aviso e manda uma notificação quando acaba.
-- **Prateleira:** arraste arquivos para a ilha. Ela guarda só um atalho (não copia). Clique para abrir ou arraste para outra pasta.
+- **Prateleira:** arraste um ou vários arquivos para a ilha. Ela guarda só um atalho (não copia), com miniatura das imagens. Clique para abrir, arraste de volta para uma pasta, Discord ou WhatsApp Web (ou "Arrastar tudo" de uma vez). No botão ⋯ ou com o botão direito: abrir, mostrar na pasta, copiar o caminho, compactar em .zip (na mesma pasta) e tirar da prateleira. Nada vai para a internet.
 - **Posição:** esquerda, centro ou direita, grudada no topo (como um notch) ou flutuando. Arraste a ilha para qualquer lado: ela é atraída para os três lugares como um ímã; perto do topo nasce uma ponte de água que puxa e gruda a ilha, e puxando para baixo a ponte estica, afina e se rompe. Também dá para grudar e soltar pelo botão de ímã no cartão ou nas configurações.
 - **Demonstração:** nas configurações, "Ver demonstração" mostra tudo sozinha (abre, fecha, cantos, grudar e soltar).
-- **Configurações:** tamanho, posição e distância do topo, mostrar segundos, abrir ao passar o mouse, player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
+- **Configurações:** tamanho, posição e distância do topo, mostrar segundos, abrir ao passar o mouse, botões da janela (macOS ou Windows), player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
 
 Sobre curtir/salvar: o controle de mídia do Windows não tem essa função. O botão de abrir no cartão da música traz o player para a frente, e lá você curte.
 
@@ -63,6 +64,7 @@ O GitHub monta o instalador sozinho (`.github/workflows/release.yml`) e publica 
 
 ## Como funciona por dentro
 
+- `src/audio.cs`: leitura das sessões de áudio do Windows (quem está fazendo som, nível e silenciar por app), compilada pelo PowerShell da ponte.
 - `src/media.ps1`: um PowerShell escondido que fica aberto lendo o controle de mídia do Windows (`GlobalSystemMediaTransportControlsSessionManager`) e conversa com o app por linhas JSON. Fecha sozinho junto com o app.
 - `src/main.js`: janela transparente da ilha, do tamanho da faixa de cima da tela e de forma fixa (o app confere onde está o mouse e só aceita clique em cima da ilha; no resto, o clique atravessa), bandeja, configurações, prateleira e atualização. Abrir o Ilha.exe de novo não cria outra ilha: só mostra as configurações.
 - `renderer/island.*`: a ilha. `renderer/settings.*`: a janela de configurações.

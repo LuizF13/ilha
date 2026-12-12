@@ -34,6 +34,7 @@ function paint() {
   document.querySelectorAll('#offsetPresets button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(off.value)));
   $('offsetText').textContent = docked ? 'Só vale quando a ilha está flutuando.' : `${off.value} pontos abaixo da borda da tela.`;
   $('showSeconds').checked = !!cfg.showSeconds;
+  $('timerSound').checked = cfg.timerSound !== false;
   const wb = cfg.winButtons === 'windows' ? 'windows' : 'mac';
   document.body.classList.toggle('wb-windows', wb === 'windows');
   document.querySelectorAll('#winButtons button').forEach((b) => b.classList.toggle('active', b.dataset.v === wb));
@@ -102,6 +103,7 @@ $('offsetPresets').addEventListener('click', (e) => {
   if (b) save({ offsetY: Number(b.dataset.v) });
 });
 $('showSeconds').addEventListener('change', (e) => save({ showSeconds: e.target.checked }));
+$('timerSound').addEventListener('change', (e) => save({ timerSound: e.target.checked }));
 $('hoverExpand').addEventListener('change', (e) => save({ hoverExpand: e.target.checked }));
 $('autoStart').addEventListener('change', (e) => save({ autoStart: e.target.checked }));
 

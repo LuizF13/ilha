@@ -11,6 +11,7 @@ const DEFAULTS = {
   player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
   showSeconds: false,
   hoverExpand: true,   // abrir ao passar o mouse
+  timerSound: true,    // toque suave quando o timer acaba (o único som da Ilha)
   winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
   autoStartAsked: false
 };
@@ -42,7 +43,7 @@ function setConfig(patch) {
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound']) if (k in patch) next[k] = !!patch[k];
   cfg = next;
   write('config.json', cfg);
   return cfg;

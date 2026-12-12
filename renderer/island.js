@@ -275,7 +275,8 @@ function renderTimer() {
   document.querySelectorAll('#tPresets .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.min) === min));
 }
 
-// Alarme: um toque suave repetido, feito na hora (sem arquivo de som).
+// Alarme do timer: o ÚNICO som da Ilha. Um toque suave e baixo, feito na hora (sem arquivo de som),
+// repetido no máximo 3 vezes. Dá para desligar nas configurações ("Som do timer").
 let alarmTimer = null;
 let audio = null;
 function chime() {
@@ -288,7 +289,7 @@ function chime() {
       o.type = 'sine';
       o.frequency.value = f;
       g.gain.setValueAtTime(0, t0 + i * 0.18);
-      g.gain.linearRampToValueAtTime(0.22, t0 + i * 0.18 + 0.02);
+      g.gain.linearRampToValueAtTime(0.07, t0 + i * 0.18 + 0.03);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.18 + 0.9);
       o.connect(g).connect(audio.destination);
       o.start(t0 + i * 0.18);
@@ -297,17 +298,21 @@ function chime() {
   } catch { /* sem áudio */ }
 }
 function timerFinished() {
+  // Acabou com a Ilha fechada (o PC estava desligado, por exemplo): só zera, sem aviso nem som ao abrir.
+  const late = Date.now() - timer.endAt > 5000;
   timer.running = false;
   timer.remaining = timer.duration;
   saveTimer();
+  renderTimer();
+  if (late) { render(); return; }
   $('alLabel').textContent = timerLabel();
   api.timerDone(`${timerLabel()} terminou.`);
   setMode('alert');
+  clearInterval(alarmTimer);
+  if (cfg.timerSound === false) return;
   chime();
   let n = 0;
-  clearInterval(alarmTimer);
-  alarmTimer = setInterval(() => { if (++n >= 10) stopAlarm(); else chime(); }, 2500);
-  renderTimer();
+  alarmTimer = setInterval(() => { if (++n >= 3) stopAlarm(); else chime(); }, 3000);
 }
 function stopAlarm() { clearInterval(alarmTimer); alarmTimer = null; }
 $('alOk').onclick = () => { stopAlarm(); setMode('compact'); };

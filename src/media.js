@@ -12,6 +12,21 @@ let lastState = null;
 let restartDelay = 1000;
 const artCache = new Map(); // id -> { id, rev, url }
 let lastAudio = [];
+let realAudio = [];
+
+// Modo de teste SILENCIOSO (só no desenvolvimento): ILHA_FAKE_AUDIO=1 inventa apps "fazendo som"
+// para testar a ilha sem tocar nada de verdade no computador.
+const FAKE = !app.isPackaged && !!process.env.ILHA_FAKE_AUDIO;
+function fakeAudio() {
+  if (!FAKE) return [];
+  const t = Date.now() / 1000;
+  const wave = (f, k) => Math.max(0, 0.05 + 0.2 * Math.abs(Math.sin(t * f + k)) * (0.6 + 0.4 * Math.sin(t * 7.3 + k)));
+  return [
+    { pid: 900001, name: 'Discord', desc: 'Discord (teste)', path: '', peak: Number(wave(2.1, 0).toFixed(3)), muted: false },
+    { pid: 900002, name: 'WhatsApp', desc: 'WhatsApp (teste)', path: '', peak: Number(wave(1.4, 2).toFixed(3)), muted: false }
+  ];
+}
+if (FAKE) setInterval(() => { lastAudio = [...realAudio, ...fakeAudio()]; bus.emit('audio', lastAudio); }, 120);
 let ownCache = { at: 0, set: new Set() };
 function ownPids() { // processos da própria Ilha (lidos a cada 3 s, não a cada leitura de som)
   if (Date.now() - ownCache.at > 3000) ownCache = { at: Date.now(), set: new Set(app.getAppMetrics().map((m) => m.pid)) };
@@ -35,7 +50,8 @@ function handleLine(line) {
   } else if (msg.type === 'audio') {
     // Apps fazendo som (sessões de áudio). A própria Ilha fica de fora (o alarme do timer, por exemplo).
     const own = ownPids();
-    lastAudio = (Array.isArray(msg.data) ? msg.data : []).filter((a) => a && !own.has(a.pid) && a.pid !== process.pid);
+    realAudio = (Array.isArray(msg.data) ? msg.data : []).filter((a) => a && !own.has(a.pid) && a.pid !== process.pid);
+    lastAudio = [...realAudio, ...fakeAudio()];
     bus.emit('audio', lastAudio);
   } else if (msg.type === 'art') {
     let url = null;

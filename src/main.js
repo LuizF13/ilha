@@ -298,7 +298,8 @@ ipcMain.on('shelf:drag', async (e, p) => {
 
 ipcMain.on('timer:done', (_e, label) => {
   if (Notification.isSupported()) {
-    new Notification({ title: 'Ilha — tempo esgotado', body: label || 'O timer terminou.', icon: path.join(ROOT, 'build', 'icon.png') }).show();
+    // Sem o som padrão do Windows: o único som é o toque suave da própria ilha (que pode ser desligado).
+    new Notification({ title: 'Ilha — tempo esgotado', body: label || 'O timer terminou.', icon: path.join(ROOT, 'build', 'icon.png'), silent: true }).show();
   }
 });
 

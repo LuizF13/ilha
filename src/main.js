@@ -7,7 +7,7 @@ const store = require('./store');
 const ROOT = path.join(__dirname, '..');
 // A ilha tem tamanho fixo (em "pontos" de tela) e cresce por dentro; só a forma clicável muda.
 const BASE_W = 460;
-const BASE_H = 300;
+const BASE_H = 340; // até 100 pontos de distância do topo + o cartão aberto
 
 let island = null;
 let settingsWin = null;

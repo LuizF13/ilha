@@ -6,7 +6,8 @@ Uma pílula preta no topo da tela, no estilo do iPhone. App oficial do Leve.
 - **Vários players:** troca sozinha para o que começou a tocar por último. Dá para escolher um na própria ilha ou fixar um nas configurações.
 - **Timer e cronômetro:** o tempo aparece na pílula enquanto conta; o timer toca um aviso e manda uma notificação quando acaba.
 - **Prateleira:** arraste arquivos para a ilha. Ela guarda só um atalho (não copia). Clique para abrir ou arraste para outra pasta.
-- **Configurações:** tamanho, distância do topo, mostrar segundos, abrir ao passar o mouse, player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
+- **Posição:** grudada no topo (como um notch) ou flutuando. Dá para arrastar a ilha para cima ou para baixo; perto do topo ela é puxada e gruda como um ímã/gota, e puxando para baixo ela se alonga e desgruda.
+- **Configurações:** tamanho, posição e distância do topo, mostrar segundos, abrir ao passar o mouse, player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
 
 Sobre curtir/salvar: o controle de mídia do Windows não tem essa função. O botão de abrir no cartão da música traz o player para a frente, e lá você curte.
 

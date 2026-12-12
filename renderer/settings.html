@@ -35,8 +35,22 @@
         </div>
       </div>
       <div class="row">
+        <div class="label"><i data-icon="logo"></i><div><b>Posição</b><span>Dica: arraste a ilha para cima ou para baixo. Perto do topo ela gruda sozinha, como um ímã.</span></div></div>
+        <div class="seg" id="dock">
+          <button data-v="top">Grudada no topo</button>
+          <button data-v="float">Flutuando</button>
+        </div>
+      </div>
+      <div class="row" id="offsetRow">
         <div class="label"><i data-icon="top"></i><div><b>Distância do topo</b><span id="offsetText">8 pontos abaixo da borda da tela.</span></div></div>
-        <input type="range" id="offsetY" min="0" max="40" step="1">
+        <div class="dist">
+          <div class="seg small" id="offsetPresets">
+            <button data-v="8">Perto</button>
+            <button data-v="16">Média</button>
+            <button data-v="32">Longe</button>
+          </div>
+          <input type="range" id="offsetY" min="4" max="100" step="1">
+        </div>
       </div>
       <div class="row">
         <div class="label"><i data-icon="clock"></i><div><b>Mostrar os segundos</b><span>No relógio da ilha recolhida.</span></div></div>

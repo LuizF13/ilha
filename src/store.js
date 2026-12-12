@@ -5,13 +5,16 @@ const path = require('path');
 
 const DEFAULTS = {
   scale: 1,            // 0.9 pequeno, 1 médio, 1.15 grande
-  offsetY: 8,          // distância do topo da tela, em pontos
+  dock: 'float',       // 'top' grudada na borda de cima (como um notch) ou 'float' flutuando
+  offsetY: 8,          // distância do topo quando flutuando, em pontos
   player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
   showSeconds: false,
   hoverExpand: true,   // abrir ao passar o mouse
   autoStartAsked: false
 };
 const SCALES = [0.9, 1, 1.15];
+const MIN_FLOAT = 4;   // flutuando, fica pelo menos um pouquinho longe da borda
+const MAX_FLOAT = 100; // a janela da ilha tem altura para isso + o cartão aberto
 
 const file = (name) => path.join(app.getPath('userData'), name);
 function read(name, fallback) {
@@ -32,7 +35,8 @@ function config() {
 function setConfig(patch) {
   const next = { ...config() };
   if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
-  if ('offsetY' in patch) next.offsetY = Math.max(0, Math.min(60, Math.round(Number(patch.offsetY) || 0)));
+  if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
+  if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
   for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked']) if (k in patch) next[k] = !!patch[k];
   cfg = next;

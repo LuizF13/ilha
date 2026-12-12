@@ -23,10 +23,14 @@ async function save(patch) {
 function paint() {
   $('version').textContent = cfg.version || '—';
   document.querySelectorAll('#scale button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === cfg.scale));
+  const docked = cfg.dock === 'top';
+  document.querySelectorAll('#dock button').forEach((b) => b.classList.toggle('active', b.dataset.v === (docked ? 'top' : 'float')));
+  $('offsetRow').classList.toggle('off', docked);
   const off = $('offsetY');
   if (document.activeElement !== off) off.value = cfg.offsetY;
-  off.style.setProperty('--p', (off.value / off.max) * 100 + '%');
-  $('offsetText').textContent = Number(off.value) === 0 ? 'Encostada na borda de cima da tela.' : `${off.value} pontos abaixo da borda da tela.`;
+  off.style.setProperty('--p', ((off.value - off.min) / (off.max - off.min)) * 100 + '%');
+  document.querySelectorAll('#offsetPresets button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(off.value)));
+  $('offsetText').textContent = docked ? 'Só vale quando a ilha está flutuando.' : `${off.value} pontos abaixo da borda da tela.`;
   $('showSeconds').checked = !!cfg.showSeconds;
   $('hoverExpand').checked = !!cfg.hoverExpand;
   $('autoStart').checked = !!cfg.autoStart;
@@ -69,6 +73,14 @@ $('scale').addEventListener('click', (e) => {
   if (b) save({ scale: Number(b.dataset.v) });
 });
 $('offsetY').addEventListener('input', (e) => { save({ offsetY: Number(e.target.value) }); });
+$('dock').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (b) save({ dock: b.dataset.v });
+});
+$('offsetPresets').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (b) save({ offsetY: Number(b.dataset.v) });
+});
 $('showSeconds').addEventListener('change', (e) => save({ showSeconds: e.target.checked }));
 $('hoverExpand').addEventListener('change', (e) => save({ hoverExpand: e.target.checked }));
 $('autoStart').addEventListener('change', (e) => save({ autoStart: e.target.checked }));

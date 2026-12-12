@@ -23,6 +23,7 @@
   --cw: 150px;
   --spring: cubic-bezier(0.32, 1.28, 0.54, 1);   /* abre com um leve "quique" */
   --settle: cubic-bezier(0.32, 0.72, 0, 1);      /* fecha sem quique */
+  --snap: cubic-bezier(0.3, 1.7, 0.5, 1);         /* gruda/desgruda: puxão de ímã */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,23 +45,46 @@ i[data-icon] { display: inline-flex; width: 16px; height: 16px; flex: none; }
 i[data-icon] svg { width: 100%; height: 100%; }
 
 /* ---------- A ilha ---------- */
-.island {
+/* O contêiner cuida de posição, tamanho e do "esticar" ao arrastar; a ilha preta o preenche. */
+.wrap {
+  --sx: 1;
+  --sy: 1;
   position: absolute;
   top: var(--top);
   left: 50%;
   width: var(--w);
   height: var(--h);
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--sx), var(--sy));
+  transform-origin: 50% 0;
+  transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.5s var(--spring), transform 0.5s var(--spring);
+}
+.wrap.opening { transition: width 0.5s var(--spring), height 0.5s var(--spring), top 0.5s var(--spring), transform 0.5s var(--spring); }
+/* Arrastando: segue o mouse quase na hora. */
+.wrap.dragging { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.07s linear, transform 0.14s ease-out; }
+/* Grudou ou desgrudou: mola com exagero, como uma gota sendo puxada. */
+.wrap.snapping { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.55s var(--snap), transform 0.6s var(--snap); }
+.wrap.bump { animation: bump 0.5s var(--spring); }
+@keyframes bump { 40% { transform: translateX(-50%) scale(1.06); } }
+
+.island {
+  position: absolute;
+  inset: 0;
   background: var(--pill);
   border-radius: var(--r);
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 12px -2px rgba(0, 0, 0, 0.28);
-  transition: width 0.42s var(--settle), height 0.42s var(--settle), border-radius 0.42s var(--settle), box-shadow 0.3s;
+  transition: border-radius 0.42s var(--settle), box-shadow 0.3s;
 }
-.island.opening { transition: width 0.5s var(--spring), height 0.5s var(--spring), border-radius 0.5s var(--spring), box-shadow 0.3s; }
+.wrap.opening .island { transition: border-radius 0.5s var(--spring), box-shadow 0.3s; }
 .island[data-mode="expanded"], .island[data-mode="alert"] { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 14px -6px rgba(0, 0, 0, 0.45); }
-.island.bump { animation: bump 0.5s var(--spring); }
-@keyframes bump { 40% { transform: translateX(-50%) scale(1.06); } }
+
+/* Grudada no topo: cantos de cima retos, fundidos com a borda da tela (como um notch). */
+.wrap.docked .island { border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.4); }
+.shoulder { position: absolute; top: 0; width: 12px; height: 12px; opacity: 0; transform: scaleY(0); transform-origin: 50% 0; pointer-events: none; transition: opacity 0.2s, transform 0.5s var(--snap); }
+.shoulder.l { left: -11.5px; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--pill) 12px); }
+.shoulder.r { right: -11.5px; background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--pill) 12px); }
+.wrap.docked .shoulder { opacity: 1; transform: scaleY(1); }
+.wrap.grab .island { cursor: grabbing; }
 
 .compact, .expanded, .alert {
   position: absolute;

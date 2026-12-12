@@ -7,6 +7,7 @@ const fillIcons = (root = document) => root.querySelectorAll('i[data-icon]').for
 fillIcons();
 
 const island = $('island');
+const wrap = $('wrap');
 const EXPANDED = { w: 400, h: 212, r: 34 };
 const ALERT = { w: 360, h: 76, r: 38 };
 
@@ -371,7 +372,7 @@ function setMode(m) {
   mode = m;
   island.dataset.mode = m;
   const grow = m !== 'compact';
-  island.classList.toggle('opening', grow);
+  wrap.classList.toggle('opening', grow);
   applySize();
   if (grow) {
     clearTimeout(collapseTimer);
@@ -386,45 +387,155 @@ function setMode(m) {
 }
 function applySize() {
   const s = sizeFor(mode);
-  island.style.setProperty('--w', s.w + 'px');
-  island.style.setProperty('--h', s.h + 'px');
-  island.style.setProperty('--r', s.r + 'px');
-  island.style.setProperty('--cw', compactSize.w + 'px');
+  wrap.style.setProperty('--w', s.w + 'px');
+  wrap.style.setProperty('--h', s.h + 'px');
+  wrap.style.setProperty('--r', s.r + 'px');
+  wrap.style.setProperty('--cw', compactSize.w + 'px');
 }
+
+// Distância do topo de verdade: grudada = 0.
+const restTop = () => (cfg.dock === 'top' ? 0 : cfg.offsetY);
+const WIN_W = 460;
+const WIN_H = 340;
+
+// Só a ilha recebe cliques; o resto da janela transparente deixa o clique passar para o que está atrás.
 function updateShape(big) {
-  const s = sizeFor(big ? mode : 'compact');
-  const cur = big ? s : sizeFor('compact');
-  const margin = 10;
-  const W = 460;
-  const w = Math.max(cur.w, 0) + margin * 2;
-  api.shape([{ x: Math.round((W - w) / 2), y: 0, width: Math.round(w), height: Math.round(cfg.offsetY + cur.h + margin) }]);
+  if (drag.active) { api.shape([{ x: 0, y: 0, width: WIN_W, height: WIN_H }]); return; }
+  const cur = sizeFor(big ? mode : 'compact');
+  const margin = 14; // inclui os "ombros" da ilha grudada e um pouco de sombra
+  const w = cur.w + margin * 2;
+  api.shape([{ x: Math.round((WIN_W - w) / 2), y: 0, width: Math.round(w), height: Math.round(restTop() + cur.h + margin) }]);
 }
 function scheduleCollapse(ms = 350) {
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => {
-    if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0) setMode('compact');
+    if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0 && !drag.active) setMode('compact');
   }, ms);
 }
-function bump() { island.classList.remove('bump'); void island.offsetWidth; island.classList.add('bump'); }
+function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
 
 island.addEventListener('mouseenter', () => {
   clearTimeout(collapseTimer);
-  if (mode === 'compact' && cfg.hoverExpand) {
+  if (mode === 'compact' && cfg.hoverExpand && !drag.active) {
     clearTimeout(expandTimer);
-    expandTimer = setTimeout(() => { if (island.matches(':hover') && mode === 'compact') setMode('expanded'); }, 140);
+    expandTimer = setTimeout(() => { if (island.matches(':hover') && mode === 'compact' && !drag.active && !drag.pressed) setMode('expanded'); }, 140);
   }
 });
 island.addEventListener('mouseleave', () => {
   clearTimeout(expandTimer);
   if (mode === 'expanded') scheduleCollapse(380);
 });
-$('compact').addEventListener('click', () => { if (mode === 'compact') setMode('expanded'); });
+$('compact').addEventListener('click', () => {
+  if (drag.justDropped) return;
+  if (mode === 'compact') setMode('expanded');
+});
+
+// ---------- Arrastar com ímã ----------
+// Segure a ilha (fora dos botões) e arraste para cima ou para baixo. Perto do topo ela é puxada
+// e gruda como uma gota; puxando para baixo, resiste um pouco e depois desgruda com um "plop".
+const SNAP_AT = 26;     // flutuando: abaixo disso (em pontos), gruda
+const PULL_FROM = 64;   // a partir daqui o ímã já começa a puxar
+const UNSTICK_AT = 40;  // grudada: precisa puxar isso para desgrudar
+const MAX_TOP = 100;
+const drag = { pressed: false, active: false, stuck: false, startY: 0, startTop: 0, raw: 0, justDropped: false, id: null };
+
+function setStretch(sx, sy) { wrap.style.setProperty('--sx', sx.toFixed(3)); wrap.style.setProperty('--sy', sy.toFixed(3)); }
+function snapPulse() {
+  wrap.classList.add('snapping');
+  clearTimeout(snapPulse.t);
+  snapPulse.t = setTimeout(() => wrap.classList.remove('snapping'), 600);
+}
+function setStuck(on) {
+  if (drag.stuck === on) return;
+  drag.stuck = on;
+  wrap.classList.toggle('docked', on);
+  snapPulse();
+}
+
+island.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || mode === 'alert') return;
+  if (e.target.closest('button, .bar, .file, .chip, input, .laps, .drop-empty')) return;
+  drag.pressed = true;
+  drag.id = e.pointerId;
+  drag.startY = e.clientY;
+  drag.startTop = restTop();
+  drag.stuck = cfg.dock === 'top';
+  drag.raw = drag.startTop;
+  drag.up = false;
+  island.setPointerCapture(e.pointerId);
+});
+island.addEventListener('pointermove', (e) => {
+  if (!drag.pressed || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.startY;
+  if (!drag.active) {
+    if (Math.abs(dy) < 6) return;
+    // Começou a arrastar: vira pílula e a janela inteira passa a acompanhar o mouse.
+    drag.active = true;
+    clearTimeout(expandTimer);
+    wrap.classList.add('dragging', 'grab');
+    if (mode !== 'compact') setMode('compact');
+    updateShape(true);
+  }
+  const before = drag.raw;
+  drag.raw = Math.max(0, Math.min(MAX_TOP, drag.startTop + dy));
+  const raw = drag.raw;
+  if (raw !== before) drag.up = raw < before; // lembra a direção mesmo quando o mouse para
+  const goingUp = !!drag.up;
+  let top = raw;
+  let sx = 1;
+  let sy = 1;
+  if (drag.stuck) {
+    if (raw >= UNSTICK_AT) {
+      setStuck(false); // desgrudou: "plop" até onde o mouse está
+    } else {
+      // Ainda presa na borda: só se alonga para baixo, como uma gota antes de cair.
+      const p = raw / UNSTICK_AT;
+      top = 0;
+      sy = 1 + p * 0.38;
+      sx = 1 - p * 0.08;
+    }
+  } else if (raw <= SNAP_AT && goingUp) {
+    setStuck(true); // subindo e perto o bastante: o ímã puxa e gruda
+    top = 0;
+  } else if (raw < PULL_FROM && goingUp) {
+    // Dentro do campo do ímã: é puxada para cima e se alonga na direção da borda.
+    const p = (PULL_FROM - raw) / (PULL_FROM - SNAP_AT);
+    top = raw - p * p * 14;
+    sy = 1 + p * 0.1;
+    sx = 1 - p * 0.04;
+  }
+  if (drag.stuck) top = 0;
+  wrap.style.top = top + 'px';
+  setStretch(sx, sy);
+});
+function endDrag(e) {
+  if (!drag.pressed || (e && e.pointerId !== drag.id)) return;
+  drag.pressed = false;
+  try { island.releasePointerCapture(drag.id); } catch { /* já solto */ }
+  if (!drag.active) return;
+  drag.active = false;
+  drag.justDropped = true;
+  setTimeout(() => { drag.justDropped = false; }, 50);
+  wrap.classList.remove('dragging', 'grab');
+  snapPulse();
+  setStretch(1, 1);
+  const docked = drag.stuck;
+  const offsetY = docked ? cfg.offsetY : Math.max(4, Math.round(drag.raw));
+  cfg = { ...cfg, dock: docked ? 'top' : 'float', offsetY };
+  document.documentElement.style.setProperty('--top', restTop() + 'px');
+  wrap.style.top = '';
+  wrap.classList.toggle('docked', docked);
+  updateShape(false);
+  api.config.set({ dock: cfg.dock, offsetY });
+}
+island.addEventListener('pointerup', endDrag);
+island.addEventListener('pointercancel', endDrag);
 
 // ---------- Desenho ----------
 function setCompactWidth(w) {
   if (compactSize.w === w) return;
   compactSize.w = w;
-  if (mode === 'compact') { applySize(); updateShape(false); } else island.style.setProperty('--cw', w + 'px');
+  if (mode === 'compact') { applySize(); updateShape(false); } else wrap.style.setProperty('--cw', w + 'px');
 }
 
 let lastCompactKey = '';
@@ -570,8 +681,13 @@ $('players').addEventListener('click', (e) => {
 
 // ---------- Configurações ----------
 function applyConfig(c) {
+  const wasDocked = cfg.dock === 'top';
   cfg = { ...cfg, ...c };
-  document.documentElement.style.setProperty('--top', cfg.offsetY + 'px');
+  if (drag.active) return; // no meio de um arrasto, a posição é do mouse
+  const docked = cfg.dock === 'top';
+  if (docked !== wasDocked) snapPulse(); // trocou nas configurações: anima o grudar/desgrudar
+  document.documentElement.style.setProperty('--top', restTop() + 'px');
+  wrap.classList.toggle('docked', docked);
   lastCompactKey = '';
   render();
   updateShape(mode !== 'compact');

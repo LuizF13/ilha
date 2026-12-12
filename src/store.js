@@ -1,0 +1,70 @@
+// Configurações e prateleira, guardadas em arquivos JSON na pasta de dados do usuário.
+const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+const DEFAULTS = {
+  scale: 1,            // 0.9 pequeno, 1 médio, 1.15 grande
+  offsetY: 8,          // distância do topo da tela, em pontos
+  player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
+  showSeconds: false,
+  hoverExpand: true,   // abrir ao passar o mouse
+  autoStartAsked: false
+};
+const SCALES = [0.9, 1, 1.15];
+
+const file = (name) => path.join(app.getPath('userData'), name);
+function read(name, fallback) {
+  try { return JSON.parse(fs.readFileSync(file(name), 'utf8').replace(/^﻿/, '')); } catch { return fallback; }
+}
+function write(name, data) {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(file(name), JSON.stringify(data, null, 2));
+  } catch { /* sem espaço ou sem permissão: segue com o que está na memória */ }
+}
+
+let cfg = null;
+function config() {
+  if (!cfg) cfg = { ...DEFAULTS, ...read('config.json', {}) };
+  return cfg;
+}
+function setConfig(patch) {
+  const next = { ...config() };
+  if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
+  if ('offsetY' in patch) next.offsetY = Math.max(0, Math.min(60, Math.round(Number(patch.offsetY) || 0)));
+  if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked']) if (k in patch) next[k] = !!patch[k];
+  cfg = next;
+  write('config.json', cfg);
+  return cfg;
+}
+
+// Prateleira: guarda só o caminho do arquivo (um atalho), nunca uma cópia.
+let shelfItems = null;
+function shelf() {
+  if (!shelfItems) shelfItems = read('prateleira.json', []).filter((x) => x && typeof x.path === 'string');
+  return shelfItems.map((x) => ({ ...x, exists: fs.existsSync(x.path) }));
+}
+function addShelf(paths) {
+  shelf();
+  for (const p of Array.isArray(paths) ? paths : []) {
+    if (typeof p !== 'string' || !p || !fs.existsSync(p)) continue;
+    shelfItems = shelfItems.filter((x) => x.path.toLowerCase() !== p.toLowerCase());
+    let dir = false;
+    try { dir = fs.statSync(p).isDirectory(); } catch { /* sem acesso */ }
+    shelfItems.unshift({ path: p, name: path.basename(p) || p, dir, added: Date.now() });
+  }
+  shelfItems = shelfItems.slice(0, 40);
+  write('prateleira.json', shelfItems);
+  return shelf();
+}
+function removeShelf(p) {
+  shelf();
+  shelfItems = shelfItems.filter((x) => x.path !== p);
+  write('prateleira.json', shelfItems);
+  return shelf();
+}
+function clearShelf() { shelfItems = []; write('prateleira.json', shelfItems); return shelf(); }
+
+module.exports = { config, setConfig, shelf, addShelf, removeShelf, clearShelf };

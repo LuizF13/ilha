@@ -1,0 +1,48 @@
+# Publica uma versão nova da Ilha sempre que uma tag "v1.2.3" é enviada ao GitHub.
+# O GitHub monta o instalador num Windows dele e cria o Release.
+# Os apps instalados veem a versão nova sozinhos e se atualizam.
+name: Publicar versão
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Cria a página da versão antes de enviar os arquivos, para não sair duplicada.
+      - run: gh release create ${{ github.ref_name }} --title "Ilha ${{ github.ref_name }}" --notes "Versão ${{ github.ref_name }} da Ilha."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Limpeza: se alguma versão tiver página duplicada, apaga a que não tem o instalador .exe.
+      - name: Remover páginas de versão duplicadas
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $releases = gh api "repos/${{ github.repository }}/releases?per_page=100" | ConvertFrom-Json
+          foreach ($group in ($releases | Group-Object tag_name | Where-Object Count -gt 1)) {
+            $temExe = $group.Group | Where-Object { $_.assets.name -like '*.exe' }
+            if (-not $temExe) { continue }
+            foreach ($r in $group.Group) {
+              if (-not ($r.assets.name -like '*.exe')) {
+                Write-Host "Apagando página duplicada da $($r.tag_name) (id $($r.id))"
+                gh api -X DELETE "repos/${{ github.repository }}/releases/$($r.id)"
+              }
+            }
+          }

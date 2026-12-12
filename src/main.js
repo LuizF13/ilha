@@ -1,0 +1,287 @@
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const media = require('./media');
+const store = require('./store');
+
+const ROOT = path.join(__dirname, '..');
+// A ilha tem tamanho fixo (em "pontos" de tela) e cresce por dentro; só a forma clicável muda.
+const BASE_W = 460;
+const BASE_H = 300;
+
+let island = null;
+let settingsWin = null;
+let tray = null;
+let updater = null;
+let updateState = { state: 'idle' };
+let quitting = false;
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // Abrir o app de novo (atalho, menu Iniciar) mostra as configurações.
+  app.on('second-instance', () => openSettings());
+}
+
+app.setAppUserModelId('app.leve.ilha');
+
+function config() { return store.config(); }
+
+// ---------- Janela da ilha ----------
+function islandBounds() {
+  const cfg = config();
+  const d = screen.getPrimaryDisplay();
+  const w = Math.round(BASE_W * cfg.scale);
+  const h = Math.round(BASE_H * cfg.scale);
+  return { x: Math.round(d.bounds.x + (d.bounds.width - w) / 2), y: d.bounds.y, width: w, height: h };
+}
+
+function createIsland() {
+  island = new BrowserWindow({
+    ...islandBounds(),
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    focusable: false,          // clicar na ilha não rouba o foco do que você estiver usando
+    alwaysOnTop: true,
+    title: 'Ilha',
+    icon: path.join(ROOT, 'build', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required' // o alarme do timer toca sem precisar de clique
+    }
+  });
+  island.setAlwaysOnTop(true, 'screen-saver');
+  island.removeMenu();
+  island.setShape([]); // nada clicável até a página dizer onde está a pílula
+  island.loadFile(path.join(ROOT, 'renderer', 'island.html'));
+  island.webContents.on('did-finish-load', () => {
+    island.webContents.setZoomFactor(config().scale);
+    island.showInactive();
+    sendIsland('config', config());
+    sendIsland('shelf', store.shelf());
+    const last = media.last();
+    if (last) sendIsland('media:state', last);
+    for (const a of media.arts()) sendIsland('media:art', a);
+  });
+  island.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  island.webContents.on('will-navigate', (e) => e.preventDefault());
+  island.on('close', (e) => { if (!quitting) e.preventDefault(); });
+
+  // Só para testes de desenvolvimento: ILHA_SHOT=arquivo.png tira um print da ilha.
+  if (!app.isPackaged && process.env.ILHA_SHOT) {
+    island.webContents.once('did-finish-load', () => {
+      const run = process.env.ILHA_JS;
+      setTimeout(async () => {
+        if (run) await island.webContents.executeJavaScript(run).catch(() => {});
+        setTimeout(async () => {
+          fs.writeFileSync(process.env.ILHA_SHOT, (await island.webContents.capturePage()).toPNG());
+          if (!process.env.ILHA_KEEP) { quitting = true; app.quit(); }
+        }, Number(process.env.ILHA_WAIT || 1500));
+      }, 2500);
+    });
+  }
+}
+
+function placeIsland() {
+  if (!island || island.isDestroyed()) return;
+  island.setBounds(islandBounds());
+  island.webContents.setZoomFactor(config().scale);
+}
+
+function sendIsland(ch, data) { if (island && !island.isDestroyed()) island.webContents.send(ch, data); }
+function sendSettings(ch, data) { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send(ch, data); }
+function broadcast(ch, data) { sendIsland(ch, data); sendSettings(ch, data); }
+
+// ---------- Janela de configurações ----------
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    if (settingsWin.isMinimized()) settingsWin.restore();
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+  settingsWin = new BrowserWindow({
+    width: 560,
+    height: 720,
+    minWidth: 480,
+    minHeight: 520,
+    show: false,
+    titleBarStyle: 'hidden',
+    backgroundMaterial: 'acrylic',
+    backgroundColor: '#00000000',
+    title: 'Ilha — Configurações',
+    icon: path.join(ROOT, 'build', 'icon.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  settingsWin.removeMenu();
+  settingsWin.loadFile(path.join(ROOT, 'renderer', 'settings.html'));
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  settingsWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  settingsWin.on('closed', () => { settingsWin = null; });
+  if (!app.isPackaged && process.env.ILHA_SETTINGS_SHOT) {
+    settingsWin.webContents.once('did-finish-load', () => setTimeout(async () => {
+      fs.writeFileSync(process.env.ILHA_SETTINGS_SHOT, (await settingsWin.capturePage()).toPNG());
+    }, 2500));
+  }
+}
+
+// ---------- Bandeja (perto do relógio do Windows) ----------
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png')));
+  tray.setToolTip('Ilha');
+  const menu = () => Menu.buildFromTemplate([
+    { label: 'Configurações', click: openSettings },
+    { label: island && island.isVisible() ? 'Esconder a ilha' : 'Mostrar a ilha', click: toggleIsland },
+    { type: 'separator' },
+    { label: 'Sair da Ilha', click: () => { quitting = true; app.quit(); } }
+  ]);
+  tray.on('click', openSettings);
+  tray.on('right-click', () => tray.popUpContextMenu(menu()));
+}
+
+function toggleIsland() {
+  if (!island) return;
+  if (island.isVisible()) island.hide(); else island.showInactive();
+}
+
+// ---------- Abrir junto com o Windows (chave Run do usuário no registro) ----------
+function applyAutoStart(on) {
+  if (!app.isPackaged) return false; // no modo de teste não registra o Electron de desenvolvimento
+  app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath, args: [] });
+  return true;
+}
+function autoStartOn() {
+  if (!app.isPackaged) return false;
+  return app.getLoginItemSettings({ path: process.execPath, args: [] }).openAtLogin;
+}
+
+// ---------- Mídia ----------
+media.on('state', (s) => broadcast('media:state', s));
+media.on('art', (a) => sendIsland('media:art', a));
+
+// ---------- IPC ----------
+const safe = (fn) => async (e, ...args) => {
+  try { return { ok: true, data: await fn(e, ...args) }; } catch (err) { return { ok: false, error: err.message || String(err) }; }
+};
+
+ipcMain.on('island:shape', (_e, rects) => {
+  if (!island || island.isDestroyed() || !Array.isArray(rects)) return;
+  const z = config().scale;
+  island.setShape(rects.map((r) => ({
+    x: Math.max(0, Math.floor(r.x * z)),
+    y: Math.max(0, Math.floor(r.y * z)),
+    width: Math.ceil(r.width * z),
+    height: Math.ceil(r.height * z)
+  })));
+});
+
+ipcMain.on('media:cmd', (_e, cmd, id, arg) => media.command(cmd, id, arg));
+ipcMain.handle('media:focus', safe((_e, id) => media.focusPlayer(id)));
+ipcMain.handle('media:sessions', safe(() => media.last()));
+
+ipcMain.handle('config:get', safe(() => ({ ...config(), autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() })));
+ipcMain.handle('config:set', safe((_e, patch) => {
+  if (patch && 'autoStart' in patch) { applyAutoStart(patch.autoStart); delete patch.autoStart; }
+  const cfg = store.setConfig(patch || {});
+  placeIsland();
+  broadcast('config', cfg);
+  return { ...cfg, autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() };
+}));
+
+ipcMain.handle('shelf:add', safe((_e, paths) => { const s = store.addShelf(paths); broadcast('shelf', s); return s; }));
+ipcMain.handle('shelf:remove', safe((_e, p) => { const s = store.removeShelf(p); broadcast('shelf', s); return s; }));
+ipcMain.handle('shelf:clear', safe(() => { const s = store.clearShelf(); broadcast('shelf', s); return s; }));
+ipcMain.handle('shelf:open', safe(async (_e, p) => {
+  if (!fs.existsSync(p)) throw new Error('O arquivo não está mais nesse lugar.');
+  const err = await shell.openPath(p);
+  if (err) throw new Error(err);
+  return true;
+}));
+ipcMain.handle('shelf:reveal', safe((_e, p) => { shell.showItemInFolder(p); return true; }));
+const iconCache = new Map();
+async function fileIcon(p) {
+  if (iconCache.has(p)) return iconCache.get(p);
+  let img = null;
+  // Miniatura do próprio arquivo (fotos, vídeos, PDFs); se o Windows não tiver, usa o ícone do tipo.
+  try { img = await nativeImage.createThumbnailFromPath(p, { width: 96, height: 96 }); } catch { img = null; }
+  if (!img || img.isEmpty()) {
+    try { img = await app.getFileIcon(p, { size: 'large' }); } catch { img = null; }
+  }
+  if (img && img.isEmpty()) img = null;
+  iconCache.set(p, img);
+  return img;
+}
+ipcMain.handle('shelf:icon', safe(async (_e, p) => { const img = await fileIcon(p); return img ? img.toDataURL() : null; }));
+ipcMain.on('shelf:drag', async (e, p) => {
+  if (!p || !fs.existsSync(p)) return;
+  const img = (await fileIcon(p)) || nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png'));
+  e.sender.startDrag({ file: p, icon: img.getSize().width > 64 ? img.resize({ width: 64 }) : img });
+});
+
+ipcMain.on('timer:done', (_e, label) => {
+  if (Notification.isSupported()) {
+    new Notification({ title: 'Ilha — tempo esgotado', body: label || 'O timer terminou.', icon: path.join(ROOT, 'build', 'icon.png') }).show();
+  }
+});
+
+ipcMain.on('settings:open', () => openSettings());
+ipcMain.on('settings:close', () => settingsWin?.close());
+ipcMain.on('settings:minimize', () => settingsWin?.minimize());
+
+// ---------- Atualização automática (GitHub Releases) ----------
+function setUpdate(s) { updateState = s; sendSettings('update', s); }
+function setupUpdater() {
+  if (!app.isPackaged) { setUpdate({ state: 'dev' }); return; }
+  ({ autoUpdater: updater } = require('electron-updater'));
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.on('checking-for-update', () => setUpdate({ state: 'checking' }));
+  updater.on('update-available', (i) => setUpdate({ state: 'available', version: i.version }));
+  updater.on('update-not-available', () => setUpdate({ state: 'latest' }));
+  updater.on('download-progress', (p) => setUpdate({ state: 'downloading', percent: Math.round(p.percent) }));
+  updater.on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
+  updater.on('error', () => setUpdate({ state: 'error' }));
+  const check = () => updater.checkForUpdates().catch(() => setUpdate({ state: 'error' }));
+  setTimeout(check, 8000);
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+ipcMain.handle('update:get', safe(() => updateState));
+ipcMain.handle('update:check', safe(async () => { if (!updater) { setUpdate({ state: 'dev' }); return false; } await updater.checkForUpdates(); return true; }));
+ipcMain.on('update:install', () => { if (updater) { quitting = true; updater.quitAndInstall(false, true); } });
+
+// ---------- Início ----------
+app.whenReady().then(() => {
+  // Primeira vez no app instalado: já liga "abrir junto com o Windows" (dá para desligar nas configurações).
+  const cfg = config();
+  if (app.isPackaged && !cfg.autoStartAsked) { applyAutoStart(true); store.setConfig({ autoStartAsked: true }); }
+  createIsland();
+  createTray();
+  media.start();
+  setupUpdater();
+  screen.on('display-metrics-changed', placeIsland);
+  screen.on('display-added', placeIsland);
+  screen.on('display-removed', placeIsland);
+  if (process.argv.includes('--settings')) openSettings();
+});
+
+app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
+app.on('before-quit', () => { quitting = true; media.stop(); });

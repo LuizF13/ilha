@@ -1,0 +1,71 @@
+# Ilha: ilha dinâmica para o Windows 11
+
+Uma pílula preta no topo da tela, no estilo do iPhone. App oficial do Leve.
+
+- **Música:** mostra a capa e o nome da música que está tocando (Spotify, YouTube no navegador e qualquer player que apareça no controle de mídia do Windows). Passe o mouse para abrir o cartão com barra de progresso e os botões voltar faixa, -10 s, tocar/pausar, +10 s e próxima.
+- **Vários players:** troca sozinha para o que começou a tocar por último. Dá para escolher um na própria ilha ou fixar um nas configurações.
+- **Timer e cronômetro:** o tempo aparece na pílula enquanto conta; o timer toca um aviso e manda uma notificação quando acaba.
+- **Prateleira:** arraste arquivos para a ilha. Ela guarda só um atalho (não copia). Clique para abrir ou arraste para outra pasta.
+- **Configurações:** tamanho, distância do topo, mostrar segundos, abrir ao passar o mouse, player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
+
+Sobre curtir/salvar: o controle de mídia do Windows não tem essa função. O botão de abrir no cartão da música traz o player para a frente, e lá você curte.
+
+## Comandos do dia a dia
+
+Abrir o app em modo de teste:
+
+```powershell
+npm start
+```
+
+Gerar o instalador (sai em `dist\Ilha-Setup-<versão>.exe`):
+
+```powershell
+npm run dist
+```
+
+Regerar ícones e logo (só se mudar a lista em `scripts/build-icons.js`):
+
+```powershell
+npm run icons
+```
+
+## Atualização automática
+
+O app instalado procura versão nova no GitHub Releases (github.com/LuizF13/ilha) quando abre e a cada 4 horas, baixa em segundo plano e instala quando a Ilha reinicia (ou pelo botão nas configurações).
+
+### Configuração (uma vez só)
+
+1. Crie um repositório **público** chamado `ilha` no GitHub (público porque os apps baixam a atualização de lá sem senha).
+2. Envie o código:
+
+```powershell
+git remote add origin https://github.com/LuizF13/ilha.git
+```
+
+```powershell
+git push -u origin main
+```
+
+### Para lançar uma versão nova
+
+```powershell
+npm version patch
+```
+
+```powershell
+git push --follow-tags
+```
+
+O GitHub monta o instalador sozinho (`.github/workflows/release.yml`) e publica o Release.
+
+## Como funciona por dentro
+
+- `src/media.ps1`: um PowerShell escondido que fica aberto lendo o controle de mídia do Windows (`GlobalSystemMediaTransportControlsSessionManager`) e conversa com o app por linhas JSON. Fecha sozinho junto com o app.
+- `src/main.js`: janela transparente da ilha (só a pílula recebe cliques; o resto da área deixa o clique passar), bandeja, configurações, prateleira e atualização.
+- `renderer/island.*`: a ilha. `renderer/settings.*`: a janela de configurações.
+
+## Observações
+
+- Sem certificado de assinatura, o Windows SmartScreen mostra "O Windows protegeu o computador" na primeira instalação: clique em "Mais informações" → "Executar assim mesmo".
+- Ícones: Solar (480 Design), licença CC BY 4.0. Marcas dos players: Simple Icons, CC0. Fonte Geist, licença SIL OFL.

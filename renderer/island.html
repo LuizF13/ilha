@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>Ilha</title>
+  <link rel="stylesheet" href="island.css">
+</head>
+<body>
+  <div id="island" class="island" data-mode="compact">
+    <!-- Recolhida: a pílula -->
+    <div class="compact" id="compact">
+      <div class="c-left" id="cLeft"></div>
+      <div class="c-center" id="cCenter"></div>
+      <div class="c-right" id="cRight"></div>
+    </div>
+
+    <!-- Expandida: o cartão -->
+    <div class="expanded" id="expanded">
+      <header class="x-head">
+        <nav class="tabs" id="tabs">
+          <button class="tab active" data-tab="media" title="Música"><i data-icon="music"></i></button>
+          <button class="tab" data-tab="timer" title="Timer"><i data-icon="timer"></i></button>
+          <button class="tab" data-tab="stopwatch" title="Cronômetro"><i data-icon="stopwatch"></i></button>
+          <button class="tab" data-tab="shelf" title="Prateleira de arquivos"><i data-icon="shelf"></i><span class="tab-badge hidden" id="shelfBadge"></span></button>
+        </nav>
+        <div class="head-right">
+          <div class="players hidden" id="players"></div>
+          <button class="icon-btn" id="openSettings" title="Configurações"><i data-icon="settings"></i></button>
+        </div>
+      </header>
+
+      <!-- Música -->
+      <section class="pane" data-pane="media">
+        <div class="m-empty hidden" id="mEmpty">
+          <i data-icon="music"></i>
+          <div>
+            <strong>Nada tocando agora</strong>
+            <span>Toque algo no Spotify, YouTube ou outro player e ele aparece aqui.</span>
+          </div>
+        </div>
+        <div class="m-full" id="mFull">
+          <div class="m-top">
+            <div class="m-art" id="mArt"><i data-icon="music"></i></div>
+            <div class="m-text">
+              <div class="m-title mq" id="mTitle"></div>
+              <div class="m-artist mq" id="mArtist"></div>
+              <div class="m-source" id="mSource"></div>
+            </div>
+            <button class="icon-btn m-open" id="mOpen" title="Abrir o player (para curtir ou salvar a música lá)"><i data-icon="open"></i></button>
+          </div>
+          <div class="m-progress" id="mProgress">
+            <span class="t" id="mPos">0:00</span>
+            <div class="bar" id="mBar"><div class="fill" id="mFill"></div><div class="knob" id="mKnob"></div></div>
+            <span class="t" id="mDur">0:00</span>
+          </div>
+          <div class="m-controls">
+            <button class="ctl" id="cPrev" title="Faixa anterior"><i data-icon="prev"></i></button>
+            <button class="ctl" id="cBack" title="Voltar 10 segundos"><i data-icon="back10"></i></button>
+            <button class="ctl main" id="cPlay" title="Tocar / pausar"><i data-icon="play"></i></button>
+            <button class="ctl" id="cFwd" title="Avançar 10 segundos"><i data-icon="fwd10"></i></button>
+            <button class="ctl" id="cNext" title="Próxima faixa"><i data-icon="next"></i></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Timer -->
+      <section class="pane hidden" data-pane="timer">
+        <div class="big-time" id="tDisplay">05:00</div>
+        <div class="t-bar hidden" id="tBarWrap"><div class="fill" id="tBar"></div></div>
+        <div class="chips" id="tPresets">
+          <button class="chip" data-min="1">1 min</button>
+          <button class="chip" data-min="3">3</button>
+          <button class="chip active" data-min="5">5</button>
+          <button class="chip" data-min="10">10</button>
+          <button class="chip" data-min="15">15</button>
+          <button class="chip" data-min="25">25</button>
+          <button class="chip" data-min="45">45</button>
+          <button class="chip" data-min="60">60</button>
+        </div>
+        <div class="row-btns">
+          <button class="pill-btn" id="tMinus" title="Tirar 1 minuto"><i data-icon="minus"></i> 1 min</button>
+          <button class="pill-btn primary" id="tStart">Iniciar</button>
+          <button class="pill-btn" id="tPlus" title="Somar 1 minuto"><i data-icon="add"></i> 1 min</button>
+        </div>
+      </section>
+
+      <!-- Cronômetro -->
+      <section class="pane hidden" data-pane="stopwatch">
+        <div class="sw">
+          <div class="sw-left">
+            <div class="big-time" id="swDisplay">00:00<small>,00</small></div>
+            <div class="row-btns">
+              <button class="pill-btn" id="swLap" disabled><i data-icon="flag"></i> Volta</button>
+              <button class="pill-btn primary" id="swStart">Iniciar</button>
+              <button class="pill-btn" id="swReset" disabled><i data-icon="restart"></i> Zerar</button>
+            </div>
+          </div>
+          <ol class="laps" id="swLaps"></ol>
+        </div>
+      </section>
+
+      <!-- Prateleira -->
+      <section class="pane hidden" data-pane="shelf">
+        <div class="drop-empty" id="shEmpty">
+          <i data-icon="download"></i>
+          <strong>Arraste arquivos para cá</strong>
+          <span>A Ilha guarda um atalho (não copia). Depois é só clicar para abrir ou arrastar para outra pasta.</span>
+        </div>
+        <div class="shelf hidden" id="shList"></div>
+        <footer class="sh-foot hidden" id="shFoot">
+          <span>Clique para abrir · arraste para levar</span>
+          <button class="link-btn" id="shClear">Limpar</button>
+        </footer>
+        <div class="drop-hint" id="dropHint"><i data-icon="download"></i> Solte para guardar na prateleira</div>
+      </section>
+    </div>
+
+    <!-- Aviso de tempo esgotado -->
+    <div class="alert" id="alert">
+      <div class="al-icon"><i data-icon="bell"></i></div>
+      <div class="al-text"><strong>Tempo esgotado</strong><span id="alLabel">Timer de 5 min</span></div>
+      <button class="pill-btn" id="alMore"><i data-icon="add"></i> 1 min</button>
+      <button class="pill-btn primary" id="alOk">OK</button>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="players.js"></script>
+  <script src="island.js"></script>
+</body>
+</html>

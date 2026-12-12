@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>Ilha — Configurações</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="titlebar drag">
+    <div class="traffic no-drag">
+      <button class="light close" data-win="close" aria-label="Fechar"><span>×</span></button>
+      <button class="light min" data-win="minimize" aria-label="Minimizar"><span>−</span></button>
+      <button class="light max" disabled aria-hidden="true"><span>+</span></button>
+    </div>
+  </div>
+
+  <main class="scroller">
+    <div class="brand">
+      <img src="logo.png" alt="">
+      <div>
+        <strong>Ilha</strong>
+        <small>App oficial do Leve · versão <span id="version">—</span></small>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Aparência e posição</h2>
+      <div class="row">
+        <div class="label"><i data-icon="display"></i><div><b>Tamanho</b><span>O tamanho da ilha na tela.</span></div></div>
+        <div class="seg" id="scale">
+          <button data-v="0.9">Pequena</button>
+          <button data-v="1">Média</button>
+          <button data-v="1.15">Grande</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="top"></i><div><b>Distância do topo</b><span id="offsetText">8 pontos abaixo da borda da tela.</span></div></div>
+        <input type="range" id="offsetY" min="0" max="40" step="1">
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="clock"></i><div><b>Mostrar os segundos</b><span>No relógio da ilha recolhida.</span></div></div>
+        <label class="switch"><input type="checkbox" id="showSeconds"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="cursor"></i><div><b>Abrir ao passar o mouse</b><span>Desligado, a ilha só abre com um clique.</span></div></div>
+        <label class="switch"><input type="checkbox" id="hoverExpand"><span class="track"></span></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Player de música</h2>
+      <p class="hint">A Ilha mostra o que está no controle de mídia do Windows: Spotify, YouTube e outros sites no navegador, e a maioria dos players.</p>
+      <div class="players" id="players"></div>
+    </section>
+
+    <section class="card">
+      <h2>Sistema</h2>
+      <div class="row">
+        <div class="label"><i data-icon="power"></i><div><b>Abrir junto com o Windows</b><span id="autoText">A ilha aparece sozinha quando você liga o PC.</span></div></div>
+        <label class="switch" id="autoSwitch"><input type="checkbox" id="autoStart"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="download"></i><div><b>Atualizações</b><span id="updText">Procurando…</span></div></div>
+        <button class="btn outline" id="updBtn">Procurar agora</button>
+      </div>
+    </section>
+
+    <section class="card note">
+      <h2>Sobre curtir e salvar músicas</h2>
+      <p>O controle de mídia do Windows só permite tocar, pausar, trocar de faixa e mudar a posição. Ele não tem "curtir" nem "salvar". Por isso, o botão <span class="inline-icon" data-icon-inline="open"></span> no cartão da música abre o seu player, e lá você curte com um clique.</p>
+    </section>
+
+    <p class="foot">Passe o mouse na ilha (ou clique nela) para abrir. Para sair, clique com o botão direito no ícone da Ilha perto do relógio do Windows.</p>
+  </main>
+
+  <script src="icons.js"></script>
+  <script src="players.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

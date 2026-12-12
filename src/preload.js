@@ -1,0 +1,35 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const invoke = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
+const on = (ch, fn) => ipcRenderer.on(ch, (_e, data) => fn(data));
+
+contextBridge.exposeInMainWorld('ilha', {
+  shape: (rects) => ipcRenderer.send('island:shape', rects),
+  media: {
+    cmd: (cmd, id, arg) => ipcRenderer.send('media:cmd', cmd, id, arg),
+    focus: (id) => invoke('media:focus', id),
+    sessions: () => invoke('media:sessions'),
+    onState: (fn) => on('media:state', fn),
+    onArt: (fn) => on('media:art', fn)
+  },
+  config: { get: () => invoke('config:get'), set: (patch) => invoke('config:set', patch), on: (fn) => on('config', fn) },
+  shelf: {
+    add: (paths) => invoke('shelf:add', paths),
+    remove: (p) => invoke('shelf:remove', p),
+    clear: () => invoke('shelf:clear'),
+    open: (p) => invoke('shelf:open', p),
+    reveal: (p) => invoke('shelf:reveal', p),
+    icon: (p) => invoke('shelf:icon', p),
+    drag: (p) => ipcRenderer.send('shelf:drag', p),
+    on: (fn) => on('shelf', fn),
+    // Caminho real de um arquivo solto na ilha (o arquivo não é copiado).
+    pathFor: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } }
+  },
+  timerDone: (label) => ipcRenderer.send('timer:done', label),
+  settings: {
+    open: () => ipcRenderer.send('settings:open'),
+    close: () => ipcRenderer.send('settings:close'),
+    minimize: () => ipcRenderer.send('settings:minimize')
+  },
+  update: { get: () => invoke('update:get'), check: () => invoke('update:check'), install: () => ipcRenderer.send('update:install'), on: (fn) => on('update', fn) }
+});

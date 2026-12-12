@@ -6,7 +6,8 @@ Uma pílula preta no topo da tela, no estilo do iPhone. App oficial do Leve.
 - **Vários players:** troca sozinha para o que começou a tocar por último. Dá para escolher um na própria ilha ou fixar um nas configurações.
 - **Timer e cronômetro:** o tempo aparece na pílula enquanto conta; o timer toca um aviso e manda uma notificação quando acaba.
 - **Prateleira:** arraste arquivos para a ilha. Ela guarda só um atalho (não copia). Clique para abrir ou arraste para outra pasta.
-- **Posição:** grudada no topo (como um notch) ou flutuando. Dá para arrastar a ilha para cima ou para baixo; perto do topo ela é puxada e gruda como um ímã/gota, e puxando para baixo ela se alonga e desgruda.
+- **Posição:** esquerda, centro ou direita, grudada no topo (como um notch) ou flutuando. Arraste a ilha para qualquer lado: ela é atraída para os três lugares como um ímã; perto do topo nasce uma ponte de água que puxa e gruda a ilha, e puxando para baixo a ponte estica, afina e se rompe. Também dá para grudar e soltar pelo botão de ímã no cartão ou nas configurações.
+- **Demonstração:** nas configurações, "Ver demonstração" mostra tudo sozinha (abre, fecha, cantos, grudar e soltar).
 - **Configurações:** tamanho, posição e distância do topo, mostrar segundos, abrir ao passar o mouse, player fixo e abrir junto com o Windows. Abra pelo ícone da Ilha perto do relógio do Windows ou pela engrenagem no cartão.
 
 Sobre curtir/salvar: o controle de mídia do Windows não tem essa função. O botão de abrir no cartão da música traz o player para a frente, e lá você curte.
@@ -63,7 +64,7 @@ O GitHub monta o instalador sozinho (`.github/workflows/release.yml`) e publica 
 ## Como funciona por dentro
 
 - `src/media.ps1`: um PowerShell escondido que fica aberto lendo o controle de mídia do Windows (`GlobalSystemMediaTransportControlsSessionManager`) e conversa com o app por linhas JSON. Fecha sozinho junto com o app.
-- `src/main.js`: janela transparente da ilha (só a pílula recebe cliques; o resto da área deixa o clique passar), bandeja, configurações, prateleira e atualização.
+- `src/main.js`: janela transparente da ilha, do tamanho da faixa de cima da tela e de forma fixa (o app confere onde está o mouse e só aceita clique em cima da ilha; no resto, o clique atravessa), bandeja, configurações, prateleira e atualização. Abrir o Ilha.exe de novo não cria outra ilha: só mostra as configurações.
 - `renderer/island.*`: a ilha. `renderer/settings.*`: a janela de configurações.
 
 ## Observações

@@ -35,10 +35,18 @@
         </div>
       </div>
       <div class="row">
-        <div class="label"><i data-icon="logo"></i><div><b>Posição</b><span>Dica: arraste a ilha para cima ou para baixo. Perto do topo ela gruda sozinha, como um ímã.</span></div></div>
+        <div class="label"><i data-icon="magnet"></i><div><b>Grudar no topo</b><span>Gruda na borda de cima como uma gota d'água, ou fica flutuando.</span></div></div>
         <div class="seg" id="dock">
-          <button data-v="top">Grudada no topo</button>
-          <button data-v="float">Flutuando</button>
+          <button data-v="top">Grudar no topo</button>
+          <button data-v="float">Soltar</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="logo"></i><div><b>Lugar na tela</b><span>Dica: arraste a ilha para qualquer lado. Ela é atraída para esses três lugares, como um ímã.</span></div></div>
+        <div class="seg" id="hpos">
+          <button data-v="left">Esquerda</button>
+          <button data-v="center">Centro</button>
+          <button data-v="right">Direita</button>
         </div>
       </div>
       <div class="row" id="offsetRow">
@@ -59,6 +67,13 @@
       <div class="row">
         <div class="label"><i data-icon="cursor"></i><div><b>Abrir ao passar o mouse</b><span>Desligado, a ilha só abre com um clique.</span></div></div>
         <label class="switch"><input type="checkbox" id="hoverExpand"><span class="track"></span></label>
+      </div>
+    </section>
+
+    <section class="card demo-card">
+      <div class="row">
+        <div class="label"><i data-icon="demo"></i><div><b>Ver demonstração</b><span>A ilha mostra sozinha tudo o que sabe fazer: abre, fecha, vai para os cantos, gruda no topo e solta.</span></div></div>
+        <button class="btn primary" id="demoBtn">Ver demonstração</button>
       </div>
     </section>
 

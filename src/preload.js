@@ -4,7 +4,9 @@ const invoke = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const on = (ch, fn) => ipcRenderer.on(ch, (_e, data) => fn(data));
 
 contextBridge.exposeInMainWorld('ilha', {
-  shape: (rects) => ipcRenderer.send('island:shape', rects),
+  hit: (rects) => ipcRenderer.send('island:hit', rects),
+  demo: () => ipcRenderer.send('island:demo'),
+  onDemo: (fn) => on('demo', fn),
   media: {
     cmd: (cmd, id, arg) => ipcRenderer.send('media:cmd', cmd, id, arg),
     focus: (id) => invoke('media:focus', id),

@@ -5,8 +5,8 @@ const media = require('./media');
 const store = require('./store');
 
 const ROOT = path.join(__dirname, '..');
-// A ilha tem tamanho fixo (em "pontos" de tela) e cresce por dentro; só a forma clicável muda.
-const BASE_W = 460;
+// A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
+// a ilha cresce e anda por dentro dela. Fora da ilha, o clique atravessa para o que está atrás.
 const BASE_H = 340; // até 100 pontos de distância do topo + o cartão aberto
 
 let island = null;
@@ -31,9 +31,7 @@ function config() { return store.config(); }
 function islandBounds() {
   const cfg = config();
   const d = screen.getPrimaryDisplay();
-  const w = Math.round(BASE_W * cfg.scale);
-  const h = Math.round(BASE_H * cfg.scale);
-  return { x: Math.round(d.bounds.x + (d.bounds.width - w) / 2), y: d.bounds.y, width: w, height: h };
+  return { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: Math.round(BASE_H * cfg.scale) };
 }
 
 function createIsland() {
@@ -65,11 +63,12 @@ function createIsland() {
   });
   island.setAlwaysOnTop(true, 'screen-saver');
   island.removeMenu();
-  island.setShape([]); // nada clicável até a página dizer onde está a pílula
+  island.setIgnoreMouseEvents(true, { forward: true }); // até a página dizer onde está a pílula
   island.loadFile(path.join(ROOT, 'renderer', 'island.html'));
   island.webContents.on('did-finish-load', () => {
     island.webContents.setZoomFactor(config().scale);
     island.showInactive();
+    applyIgnore(true); // mostrar a janela desfaz o "clique atravessa"; aplica de novo
     sendIsland('config', config());
     sendIsland('shelf', store.shelf());
     const last = media.last();
@@ -160,7 +159,7 @@ function createTray() {
 
 function toggleIsland() {
   if (!island) return;
-  if (island.isVisible()) island.hide(); else island.showInactive();
+  if (island.isVisible()) island.hide(); else { island.showInactive(); applyIgnore(true); }
 }
 
 // ---------- Abrir junto com o Windows (chave Run do usuário no registro) ----------
@@ -183,16 +182,29 @@ const safe = (fn) => async (e, ...args) => {
   try { return { ok: true, data: await fn(e, ...args) }; } catch (err) { return { ok: false, error: err.message || String(err) }; }
 };
 
-ipcMain.on('island:shape', (_e, rects) => {
-  if (!island || island.isDestroyed() || !Array.isArray(rects)) return;
+// Onde a ilha está (em pontos da página). O resto da janela deixa o clique passar.
+let hitRects = [];
+let ignoring = true;
+ipcMain.on('island:hit', (_e, rects) => { if (Array.isArray(rects)) { hitRects = rects; hitTest(); } });
+// Confere a posição do mouse ~30 vezes por segundo. Funciona também enquanto você arrasta um
+// arquivo do Explorador: ao chegar na ilha ela passa a aceitar o arquivo.
+function hitTest() {
+  if (!island || island.isDestroyed() || !island.isVisible()) return;
+  const p = screen.getCursorScreenPoint();
+  const b = island.getBounds();
   const z = config().scale;
-  island.setShape(rects.map((r) => ({
-    x: Math.max(0, Math.floor(r.x * z)),
-    y: Math.max(0, Math.floor(r.y * z)),
-    width: Math.ceil(r.width * z),
-    height: Math.ceil(r.height * z)
-  })));
-});
+  const x = (p.x - b.x) / z;
+  const y = (p.y - b.y) / z;
+  const inside = hitRects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
+  if (inside === !ignoring) return;
+  if (process.env.ILHA_DEBUG) console.log("hit", inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));
+  applyIgnore(!inside);
+}
+function applyIgnore(on) {
+  ignoring = on;
+  if (island && !island.isDestroyed()) island.setIgnoreMouseEvents(on, { forward: true });
+}
+setInterval(hitTest, 33);
 
 ipcMain.on('media:cmd', (_e, cmd, id, arg) => media.command(cmd, id, arg));
 ipcMain.handle('media:focus', safe((_e, id) => media.focusPlayer(id)));
@@ -244,6 +256,7 @@ ipcMain.on('timer:done', (_e, label) => {
 });
 
 ipcMain.on('settings:open', () => openSettings());
+ipcMain.on('island:demo', () => sendIsland('demo'));
 ipcMain.on('settings:close', () => settingsWin?.close());
 ipcMain.on('settings:minimize', () => settingsWin?.minimize());
 

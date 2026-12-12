@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="island.css">
 </head>
 <body>
-  <div id="wrap" class="wrap">
+  <svg class="liquid" aria-hidden="true"><path id="neck" d=""/></svg>
+  <div id="wrap" class="wrap" data-hpos="center">
   <!-- "Ombros" côncavos: aparecem quando a ilha gruda no topo, como uma gota presa na borda -->
   <span class="shoulder l"></span><span class="shoulder r"></span>
   <div id="island" class="island" data-mode="compact">
@@ -29,6 +30,7 @@
         </nav>
         <div class="head-right">
           <div class="players hidden" id="players"></div>
+          <button class="icon-btn" id="dockBtn" title="Grudar no topo"><i data-icon="magnet"></i></button>
           <button class="icon-btn" id="openSettings" title="Configurações"><i data-icon="settings"></i></button>
         </div>
       </header>

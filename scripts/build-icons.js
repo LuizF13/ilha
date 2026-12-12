@@ -45,7 +45,10 @@ const WANT = {
   top: 'square-top-down-linear',
   clock: 'clock-circle-linear',
   heart: 'heart-linear',
-  swap: 'transfer-horizontal-linear'
+  swap: 'transfer-horizontal-linear',
+  magnet: 'magnet-linear',
+  demo: 'play-circle-linear',
+  place: 'align-top-linear'
 };
 
 // Marcas dos players mais comuns (monocromáticas, combinam com a ilha preta).

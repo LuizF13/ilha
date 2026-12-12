@@ -376,14 +376,9 @@ function setMode(m) {
   applySize();
   if (grow) {
     clearTimeout(collapseTimer);
-    clearTimeout(shapeTimer); // reabriu antes de terminar de fechar: não encolher a área depois
-    // A área clicável cresce antes da animação, para nada ser cortado.
-    updateShape(true);
     if (m === 'expanded') { if (prev !== 'expanded') setTab(tab); renderMedia(); }
-  } else {
-    clearTimeout(shapeTimer);
-    shapeTimer = setTimeout(() => { if (mode === 'compact') updateShape(false); }, 460);
   }
+  sendHit();
 }
 function applySize() {
   const s = sizeFor(mode);
@@ -393,30 +388,57 @@ function applySize() {
   wrap.style.setProperty('--cw', compactSize.w + 'px');
 }
 
-// Distância do topo de verdade: grudada = 0.
-const restTop = () => (cfg.dock === 'top' ? 0 : cfg.offsetY);
-const WIN_W = 460;
-const WIN_H = 340;
-
-// Só a ilha recebe cliques; o resto da janela transparente deixa o clique passar para o que está atrás.
-function updateShape(big) {
-  if (drag.active) { api.shape([{ x: 0, y: 0, width: WIN_W, height: WIN_H }]); return; }
-  const cur = sizeFor(big ? mode : 'compact');
-  const margin = 14; // inclui os "ombros" da ilha grudada e um pouco de sombra
-  const w = cur.w + margin * 2;
-  api.shape([{ x: Math.round((WIN_W - w) / 2), y: 0, width: Math.round(w), height: Math.round(restTop() + cur.h + margin) }]);
+// ---------- Posição ----------
+// Onde a ilha descansa: lugar na largura (esquerda, centro, direita) e grudada no topo ou flutuando.
+const EDGE = 14;        // distância das bordas esquerda/direita
+const MAX_TOP = 100;
+const HPOS = ['left', 'center', 'right'];
+let pos = { hpos: 'center', dock: 'float', offsetY: 8 };
+const restTop = (p = pos) => (p.dock === 'top' ? 0 : p.offsetY);
+const docW = () => window.innerWidth;
+function anchorLeft(hpos, w) { // borda esquerda da ilha (em pontos) para um lugar e uma largura
+  if (hpos === 'left') return EDGE;
+  if (hpos === 'right') return docW() - EDGE - w;
+  return (docW() - w) / 2;
 }
+function applyPos(p) {
+  pos = { ...p };
+  wrap.dataset.hpos = pos.hpos;
+  document.documentElement.style.setProperty('--top', restTop() + 'px');
+  wrap.classList.toggle('docked', pos.dock === 'top');
+  sendHit();
+}
+
+// Só a ilha recebe cliques; o resto da janela transparente deixa o clique passar.
+let lastHit = '';
+function sendHit(force) {
+  let rects;
+  if (drag.active) {
+    rects = [{ x: 0, y: 0, width: docW(), height: window.innerHeight }];
+  } else {
+    const s = sizeFor(mode);
+    const m = 12;
+    const target = { x: anchorLeft(pos.hpos, s.w) - m, y: 0, width: s.w + m * 2, height: restTop() + s.h + m };
+    const r = wrap.getBoundingClientRect(); // durante a animação, cobre também o tamanho atual
+    rects = [target, { x: r.left - m, y: 0, width: r.width + m * 2, height: r.bottom + m }];
+  }
+  const key = JSON.stringify(rects.map((r) => [r.x, r.y, r.width, r.height].map(Math.round)));
+  if (key === lastHit && !force) return;
+  lastHit = key;
+  api.hit(rects);
+}
+
 function scheduleCollapse(ms = 350) {
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => {
-    if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0 && !drag.active) setMode('compact');
+    if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
   }, ms);
 }
 function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
 
 island.addEventListener('mouseenter', () => {
   clearTimeout(collapseTimer);
-  if (mode === 'compact' && cfg.hoverExpand && !drag.active) {
+  if (mode === 'compact' && cfg.hoverExpand && !drag.active && !demo.running) {
     clearTimeout(expandTimer);
     expandTimer = setTimeout(() => { if (island.matches(':hover') && mode === 'compact' && !drag.active && !drag.pressed) setMode('expanded'); }, 140);
   }
@@ -426,87 +448,217 @@ island.addEventListener('mouseleave', () => {
   if (mode === 'expanded') scheduleCollapse(380);
 });
 $('compact').addEventListener('click', () => {
-  if (drag.justDropped) return;
+  if (drag.justDropped || demo.running) return;
   if (mode === 'compact') setMode('expanded');
 });
 
-// ---------- Arrastar com ímã ----------
-// Segure a ilha (fora dos botões) e arraste para cima ou para baixo. Perto do topo ela é puxada
-// e gruda como uma gota; puxando para baixo, resiste um pouco e depois desgruda com um "plop".
-const SNAP_AT = 26;     // flutuando: abaixo disso (em pontos), gruda
-const PULL_FROM = 64;   // a partir daqui o ímã já começa a puxar
-const UNSTICK_AT = 40;  // grudada: precisa puxar isso para desgrudar
-const MAX_TOP = 100;
-const drag = { pressed: false, active: false, stuck: false, startY: 0, startTop: 0, raw: 0, justDropped: false, id: null };
+// ---------- Água: a "ponte" entre a ilha e a borda de cima ----------
+// Quando a ilha chega perto do topo, uma ponte líquida nasce fina, engrossa e puxa a ilha até grudar
+// (como uma gota encostando na água). Ao soltar, a ponte afina e se rompe.
+const G0 = 30;           // a ponte aparece quando falta menos que isso para o topo
+const liquid = { attach: false, strength: 0, target: 0, raf: 0, until: 0 };
+const neck = $('neck');
+function drawNeck() {
+  const r = island.getBoundingClientRect();
+  const gap = r.top;
+  // Nasce rápido, rompe um pouco mais devagar (dá para ver a ponte afinando).
+  liquid.strength += (liquid.target - liquid.strength) * (liquid.target > liquid.strength ? 0.3 : 0.16);
+  if (Math.abs(liquid.target - liquid.strength) < 0.01) liquid.strength = liquid.target;
+  const t = Math.max(0, Math.min(1, 1 - gap / G0));
+  const k = liquid.strength;
+  wrap.classList.toggle('attached', k > 0.05 && gap >= 0.6 && t > 0);
+  if (gap < 0.6 || t <= 0 || k <= 0.01) { neck.setAttribute('d', ''); return; }
+  const W = r.width;
+  const cx = r.left + W / 2;
+  const waist = Math.max(0, W * 0.6 * Math.pow(t, 2.1) * k);
+  if (waist < 0.8) { neck.setAttribute('d', ''); return; }
+  const topW = waist + (gap * 1.5 + 12 * t) * k;           // abre na borda, como a superfície da água
+  const botW = Math.min(W - 26, waist + (22 * t + 6) * k);  // abre de leve ao encontrar a ilha
+  const h = gap + 3;
+  const L = (x) => (cx - x / 2).toFixed(2);
+  const R = (x) => (cx + x / 2).toFixed(2);
+  neck.setAttribute('d',
+    `M${L(topW)},0 C${L(topW * 0.55 + waist * 0.45)},0 ${L(waist)},${(h * 0.22).toFixed(2)} ${L(waist)},${(h * 0.5).toFixed(2)} ` +
+    `C${L(waist)},${(h * 0.78).toFixed(2)} ${L(botW)},${(h * 0.8).toFixed(2)} ${L(botW)},${h.toFixed(2)} ` +
+    `L${R(botW)},${h.toFixed(2)} C${R(botW)},${(h * 0.8).toFixed(2)} ${R(waist)},${(h * 0.78).toFixed(2)} ${R(waist)},${(h * 0.5).toFixed(2)} ` +
+    `C${R(waist)},${(h * 0.22).toFixed(2)} ${R(topW * 0.55 + waist * 0.45)},0 ${R(topW)},0 Z`);
+}
+function liquidLoop() {
+  drawNeck();
+  if (liquid.attach || liquid.strength > 0.01 || performance.now() < liquid.until) liquid.raf = requestAnimationFrame(liquidLoop);
+  else { liquid.raf = 0; neck.setAttribute('d', ''); wrap.classList.remove('attached'); }
+}
+function wakeLiquid(ms = 700) {
+  liquid.until = performance.now() + ms;
+  if (!liquid.raf) liquid.raf = requestAnimationFrame(liquidLoop);
+}
+function setAttach(on, instant) {
+  liquid.attach = on;
+  liquid.target = on ? 1 : 0;
+  if (instant) liquid.strength = liquid.target;
+  wakeLiquid();
+}
 
 function setStretch(sx, sy) { wrap.style.setProperty('--sx', sx.toFixed(3)); wrap.style.setProperty('--sy', sy.toFixed(3)); }
 function snapPulse() {
   wrap.classList.add('snapping');
   clearTimeout(snapPulse.t);
-  snapPulse.t = setTimeout(() => wrap.classList.remove('snapping'), 600);
+  snapPulse.t = setTimeout(() => wrap.classList.remove('snapping'), 650);
+  wakeLiquid(700);
 }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Anima a distância do topo à mão (sem transição do CSS), quadro a quadro.
+function tweenTop(from, to, ms, ease, onFrame) {
+  return new Promise((resolve) => {
+    wrap.classList.add('manual');
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / ms);
+      const e = ease(p);
+      wrap.style.top = (from + (to - from) * e) + 'px';
+      if (onFrame) onFrame(p, e);
+      if (p < 1) requestAnimationFrame(step); else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+}
+const easeIn = (p) => p * p * p;
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+function finishManual(top) {
+  document.documentElement.style.setProperty('--top', top + 'px');
+  wrap.style.top = '';
+  wrap.classList.remove('manual');
+}
+
+// Grudar no topo: sobe acelerando, a ponte de água nasce e puxa, e ela gruda com um quique.
+let animBusy = false;
+async function animateStick() {
+  if (animBusy) return;
+  animBusy = true;
+  const from = parseFloat(getComputedStyle(wrap).top) || 0;
+  wrap.classList.remove('docked');
+  setAttach(true);
+  // Primeiro se aproxima devagar (a ponte nasce fina e engrossa), depois é sugada até a borda.
+  const near = Math.min(from, 14);
+  if (from > near) await tweenTop(from, near, 260 + (from - near) * 4, easeOut);
+  await tweenTop(near, 0, 620, easeIn, (p) => setStretch(1 - p * 0.05, 1 + p * 0.12));
+  finishManual(0);
+  setAttach(false, true);
+  snapPulse();
+  setStretch(1, 1);
+  wrap.classList.add('docked');
+  bump();
+  animBusy = false;
+  sendHit();
+}
+// Soltar do topo: desce devagar ainda presa pela água, a ponte afina, rompe, e ela cai com mola.
+async function animateRelease(to) {
+  if (animBusy) return;
+  animBusy = true;
+  wrap.classList.remove('docked');
+  setAttach(true, true);
+  const hold = Math.min(18, to);
+  await tweenTop(0, hold, 520, easeOut, (p) => setStretch(1 - p * 0.04, 1 + p * 0.1));
+  setAttach(false);                  // a ponte afina e se rompe
+  finishManual(to);
+  snapPulse();
+  setStretch(1, 1);
+  await sleep(500);
+  animBusy = false;
+  sendHit();
+}
+
+// ---------- Arrastar com ímã ----------
+// Segure a ilha (fora dos botões) e arraste para qualquer lado. Na horizontal ela é atraída para a
+// esquerda, o centro ou a direita. Perto do topo, a água puxa e ela gruda; puxando para baixo,
+// ela resiste presa pela água e depois se solta.
+const SNAP_AT = 20;
+const PULL_FROM = 60;
+const UNSTICK_AT = 44;
+const H_MAGNET = 90;
+const drag = { pressed: false, active: false, stuck: false, startX: 0, startY: 0, startTop: 0, cx0: 0, raw: 0, cx: 0, up: false, justDropped: false, id: null };
+
 function setStuck(on) {
   if (drag.stuck === on) return;
   drag.stuck = on;
-  wrap.classList.toggle('docked', on);
+  if (on) { setAttach(false, true); wrap.classList.add('docked'); bump(); }
+  else { wrap.classList.remove('docked'); setAttach(false); } // rompe a ponte
   snapPulse();
 }
+function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w / 2 })); }
 
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || mode === 'alert') return;
+  if (e.button !== 0 || mode === 'alert' || animBusy || demo.running) return;
   if (e.target.closest('button, .bar, .file, .chip, input, .laps, .drop-empty')) return;
-  drag.pressed = true;
-  drag.id = e.pointerId;
-  drag.startY = e.clientY;
-  drag.startTop = restTop();
-  drag.stuck = cfg.dock === 'top';
-  drag.raw = drag.startTop;
-  drag.up = false;
+  const r = wrap.getBoundingClientRect();
+  Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });
+  drag.cx = drag.cx0;
   island.setPointerCapture(e.pointerId);
 });
 island.addEventListener('pointermove', (e) => {
   if (!drag.pressed || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.startX;
   const dy = e.clientY - drag.startY;
   if (!drag.active) {
-    if (Math.abs(dy) < 6) return;
-    // Começou a arrastar: vira pílula e a janela inteira passa a acompanhar o mouse.
+    if (Math.hypot(dx, dy) < 6) return;
+    // Começou a arrastar: vira pílula e passa a seguir o mouse pelo centro.
     drag.active = true;
     clearTimeout(expandTimer);
-    wrap.classList.add('dragging', 'grab');
     if (mode !== 'compact') setMode('compact');
-    updateShape(true);
+    wrap.classList.add('manual');
+    wrap.style.left = drag.cx0 + 'px';
+    wrap.dataset.hpos = 'free';
+    void wrap.offsetWidth;
+    wrap.classList.remove('manual');
+    wrap.classList.add('dragging', 'grab');
+    sendHit(true);
   }
+  // Horizontal: segue o mouse, com ímã nos três lugares.
+  const w = compactSize.w;
+  let cx = Math.max(EDGE + w / 2, Math.min(docW() - EDGE - w / 2, drag.cx0 + dx));
+  for (const a of anchorCenters(w)) {
+    const d = Math.abs(cx - a.x);
+    if (d < H_MAGNET) { const k = Math.pow(1 - d / H_MAGNET, 2) * 0.7; cx += (a.x - cx) * k; }
+  }
+  drag.cx = cx;
+  wrap.style.left = cx + 'px';
+
+  // Vertical: ímã e água perto do topo.
   const before = drag.raw;
   drag.raw = Math.max(0, Math.min(MAX_TOP, drag.startTop + dy));
   const raw = drag.raw;
-  if (raw !== before) drag.up = raw < before; // lembra a direção mesmo quando o mouse para
-  const goingUp = !!drag.up;
+  if (raw !== before) drag.up = raw < before;
   let top = raw;
   let sx = 1;
   let sy = 1;
   if (drag.stuck) {
     if (raw >= UNSTICK_AT) {
-      setStuck(false); // desgrudou: "plop" até onde o mouse está
+      setStuck(false); // a água não segura mais: solta com um "plop"
     } else {
-      // Ainda presa na borda: só se alonga para baixo, como uma gota antes de cair.
+      // Presa pela água: desce com resistência, a ponte estica e afina.
       const p = raw / UNSTICK_AT;
-      top = 0;
-      sy = 1 + p * 0.38;
-      sx = 1 - p * 0.08;
+      if (raw > 1) { wrap.classList.remove('docked'); setAttach(true, true); } else { wrap.classList.add('docked'); setAttach(false, true); }
+      top = raw * 0.45;
+      sy = 1 + p * 0.1;
+      sx = 1 - p * 0.04;
     }
-  } else if (raw <= SNAP_AT && goingUp) {
-    setStuck(true); // subindo e perto o bastante: o ímã puxa e gruda
-    top = 0;
-  } else if (raw < PULL_FROM && goingUp) {
-    // Dentro do campo do ímã: é puxada para cima e se alonga na direção da borda.
+  } else if (raw <= SNAP_AT && drag.up) {
+    setStuck(true); // a água alcançou: puxa e gruda
+  } else if (raw < PULL_FROM && drag.up) {
+    // Chegando perto: a ponte nasce fina e engrossa; a ilha é puxada e se alonga para cima.
     const p = (PULL_FROM - raw) / (PULL_FROM - SNAP_AT);
-    top = raw - p * p * 14;
+    top = raw - p * p * 12;
     sy = 1 + p * 0.1;
     sx = 1 - p * 0.04;
+    setAttach(true);
+  } else if (!drag.up) {
+    setAttach(false);
   }
-  if (drag.stuck) top = 0;
+  if (drag.stuck && raw < 1) top = 0;
+  if (drag.stuck && raw >= 1) top = raw * 0.45;
   wrap.style.top = top + 'px';
   setStretch(sx, sy);
+  wakeLiquid();
 });
 function endDrag(e) {
   if (!drag.pressed || (e && e.pointerId !== drag.id)) return;
@@ -516,26 +668,71 @@ function endDrag(e) {
   drag.active = false;
   drag.justDropped = true;
   setTimeout(() => { drag.justDropped = false; }, 50);
-  wrap.classList.remove('dragging', 'grab');
-  snapPulse();
-  setStretch(1, 1);
+  // Escolhe o lugar mais perto e volta a ele com mola.
+  const w = compactSize.w;
+  const hpos = anchorCenters(w).sort((a, b) => Math.abs(a.x - drag.cx) - Math.abs(b.x - drag.cx))[0].h;
   const docked = drag.stuck;
   const offsetY = docked ? cfg.offsetY : Math.max(4, Math.round(drag.raw));
-  cfg = { ...cfg, dock: docked ? 'top' : 'float', offsetY };
-  document.documentElement.style.setProperty('--top', restTop() + 'px');
+  wrap.classList.remove('dragging', 'grab');
+  setAttach(false);
+  snapPulse();
+  setStretch(1, 1);
+  wrap.style.left = '';
   wrap.style.top = '';
-  wrap.classList.toggle('docked', docked);
-  updateShape(false);
-  api.config.set({ dock: cfg.dock, offsetY });
+  cfg = { ...cfg, dock: docked ? 'top' : 'float', offsetY, hpos };
+  applyPos({ hpos, dock: cfg.dock, offsetY });
+  api.config.set({ dock: cfg.dock, offsetY, hpos });
 }
 island.addEventListener('pointerup', endDrag);
 island.addEventListener('pointercancel', endDrag);
+
+// Botãozinho no cartão: grudar no topo / soltar.
+$('dockBtn').onclick = () => {
+  if (animBusy) return;
+  api.config.set({ dock: pos.dock === 'top' ? 'float' : 'top' });
+};
+function paintDockBtn() {
+  const b = $('dockBtn');
+  const on = pos.dock === 'top';
+  b.title = on ? 'Soltar do topo' : 'Grudar no topo';
+  b.classList.toggle('on', on);
+}
+
+// ---------- Demonstração ----------
+// Mostra tudo sozinha: abre, fecha, vai para os cantos, gruda no topo e solta. Nada é salvo.
+const demo = { running: false };
+api.onDemo(async () => {
+  if (demo.running || drag.active) return;
+  demo.running = true;
+  const saved = { ...pos };
+  const go = async (p, ms) => { applyPos({ ...pos, ...p }); snapPulse(); await sleep(ms); };
+  try {
+    if (pos.dock === 'top') { await animateRelease(12); pos.dock = 'float'; pos.offsetY = 12; }
+    setTab('media'); setMode('expanded'); await sleep(1700);
+    setMode('compact'); await sleep(800);
+    await go({ hpos: 'left' }, 1000);
+    await go({ hpos: 'right' }, 1200);
+    await go({ hpos: 'center' }, 900);
+    await animateStick(); pos.dock = 'top'; applyPos(pos); await sleep(1100);
+    setMode('expanded'); await sleep(1400);
+    setMode('compact'); await sleep(700);
+    await animateRelease(saved.offsetY); pos.dock = 'float'; applyPos({ ...pos, offsetY: saved.offsetY }); await sleep(900);
+    // Volta ao jeito que estava.
+    if (saved.hpos !== pos.hpos) await go({ hpos: saved.hpos }, 800);
+    if (saved.dock === 'top') { await animateStick(); }
+    applyPos(saved);
+  } finally {
+    demo.running = false;
+    paintDockBtn();
+  }
+});
 
 // ---------- Desenho ----------
 function setCompactWidth(w) {
   if (compactSize.w === w) return;
   compactSize.w = w;
-  if (mode === 'compact') { applySize(); updateShape(false); } else wrap.style.setProperty('--cw', w + 'px');
+  if (mode === 'compact') applySize(); else wrap.style.setProperty('--cw', w + 'px');
+  sendHit();
 }
 
 let lastCompactKey = '';
@@ -680,17 +877,22 @@ $('players').addEventListener('click', (e) => {
 });
 
 // ---------- Configurações ----------
-function applyConfig(c) {
-  const wasDocked = cfg.dock === 'top';
+let firstConfig = true;
+async function applyConfig(c) {
   cfg = { ...cfg, ...c };
-  if (drag.active) return; // no meio de um arrasto, a posição é do mouse
-  const docked = cfg.dock === 'top';
-  if (docked !== wasDocked) snapPulse(); // trocou nas configurações: anima o grudar/desgrudar
-  document.documentElement.style.setProperty('--top', restTop() + 'px');
-  wrap.classList.toggle('docked', docked);
   lastCompactKey = '';
   render();
-  updateShape(mode !== 'compact');
+  if (drag.active || demo.running) return; // no meio de um arrasto ou da demonstração, a posição é deles
+  const next = { hpos: cfg.hpos || 'center', dock: cfg.dock || 'float', offsetY: cfg.offsetY };
+  if (firstConfig) { firstConfig = false; applyPos(next); paintDockBtn(); return; }
+  // Grudar/soltar pelas configurações ou pelo botão: com a animação de água.
+  if (next.dock !== pos.dock) {
+    if (next.dock === 'top') await animateStick(); else await animateRelease(next.offsetY);
+  } else if (next.hpos !== pos.hpos || next.offsetY !== pos.offsetY) {
+    snapPulse();
+  }
+  applyPos(next);
+  paintDockBtn();
 }
 api.config.on(applyConfig);
 api.config.get().then((r) => { if (r.ok) applyConfig(r.data); });
@@ -713,11 +915,12 @@ function tick() {
     if (isPlaying(s)) renderMedia();
   }
 }
-setInterval(tick, 100);
+setInterval(() => { tick(); sendHit(); }, 100);
+window.addEventListener('resize', () => sendHit(true));
 
 applySize();
 renderTimer();
 renderSw(true);
 renderShelf();
 render();
-updateShape(false);
+applyPos(pos);

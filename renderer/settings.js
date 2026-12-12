@@ -26,6 +26,7 @@ function paint() {
   const docked = cfg.dock === 'top';
   document.querySelectorAll('#dock button').forEach((b) => b.classList.toggle('active', b.dataset.v === (docked ? 'top' : 'float')));
   $('offsetRow').classList.toggle('off', docked);
+  document.querySelectorAll('#hpos button').forEach((b) => b.classList.toggle('active', b.dataset.v === (cfg.hpos || 'center')));
   const off = $('offsetY');
   if (document.activeElement !== off) off.value = cfg.offsetY;
   off.style.setProperty('--p', ((off.value - off.min) / (off.max - off.min)) * 100 + '%');
@@ -77,6 +78,11 @@ $('dock').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (b) save({ dock: b.dataset.v });
 });
+$('hpos').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (b) save({ hpos: b.dataset.v });
+});
+$('demoBtn').addEventListener('click', () => api.demo());
 $('offsetPresets').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (b) save({ offsetY: Number(b.dataset.v) });

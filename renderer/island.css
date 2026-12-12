@@ -49,22 +49,37 @@ i[data-icon] svg { width: 100%; height: 100%; }
 .wrap {
   --sx: 1;
   --sy: 1;
+  --tx: -50%;
   position: absolute;
   top: var(--top);
   left: 50%;
   width: var(--w);
   height: var(--h);
-  transform: translateX(-50%) scale(var(--sx), var(--sy));
+  z-index: 2;
+  transform: translateX(var(--tx)) scale(var(--sx), var(--sy));
   transform-origin: 50% 0;
-  transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.5s var(--spring), transform 0.5s var(--spring);
+  transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.5s var(--spring), left 0.6s var(--spring), transform 0.6s var(--spring);
 }
-.wrap.opening { transition: width 0.5s var(--spring), height 0.5s var(--spring), top 0.5s var(--spring), transform 0.5s var(--spring); }
+/* Os três lugares na largura da tela. */
+.wrap[data-hpos="left"] { left: 14px; --tx: 0%; }
+.wrap[data-hpos="center"] { left: 50%; --tx: -50%; }
+.wrap[data-hpos="right"] { left: calc(100% - 14px); --tx: -100%; }
+.wrap[data-hpos="free"] { --tx: -50%; }
+.wrap.opening { transition: width 0.5s var(--spring), height 0.5s var(--spring), top 0.5s var(--spring), left 0.6s var(--spring), transform 0.6s var(--spring); }
 /* Arrastando: segue o mouse quase na hora. */
-.wrap.dragging { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.07s linear, transform 0.14s ease-out; }
-/* Grudou ou desgrudou: mola com exagero, como uma gota sendo puxada. */
-.wrap.snapping { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.55s var(--snap), transform 0.6s var(--snap); }
-.wrap.bump { animation: bump 0.5s var(--spring); }
-@keyframes bump { 40% { transform: translateX(-50%) scale(1.06); } }
+.wrap.dragging { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.06s linear, left 0.06s linear, transform 0.14s ease-out; }
+/* Grudou, desgrudou ou foi para um canto: mola com exagero, como uma gota sendo puxada. */
+.wrap.snapping { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.55s var(--snap), left 0.65s var(--snap), transform 0.6s var(--snap); }
+/* Animação feita quadro a quadro pelo código. */
+.wrap.manual { transition: width 0.42s var(--settle), height 0.42s var(--settle), transform 0.12s ease-out; }
+.wrap.bump .island { animation: bump 0.5s var(--spring); }
+@keyframes bump { 40% { transform: scale(1.05); } }
+
+/* A ponte de água entre a ilha e a borda de cima. */
+.liquid { position: absolute; top: 0; left: 0; width: 100%; height: 140px; pointer-events: none; z-index: 1; overflow: visible; }
+.liquid path { fill: var(--pill); }
+/* Presa pela água: sem o contorno claro, para a ponte e a ilha parecerem uma coisa só. */
+.wrap.attached .island { box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.28); }
 
 .island {
   position: absolute;
@@ -160,6 +175,7 @@ i[data-icon] svg { width: 100%; height: 100%; }
 .icon-btn { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--soft); transition: background 0.15s, color 0.15s; }
 .icon-btn:hover { background: var(--chip); color: var(--text); }
 .icon-btn i[data-icon] { width: 18px; height: 18px; }
+.icon-btn.on { color: var(--text); background: var(--chip); }
 
 .pane { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; animation: paneIn 0.25s ease; }
 @keyframes paneIn { from { opacity: 0; transform: translateY(4px); } }

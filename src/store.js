@@ -7,6 +7,7 @@ const DEFAULTS = {
   scale: 1,            // 0.9 pequeno, 1 médio, 1.15 grande
   dock: 'float',       // 'top' grudada na borda de cima (como um notch) ou 'float' flutuando
   offsetY: 8,          // distância do topo quando flutuando, em pontos
+  hpos: 'center',      // 'left', 'center' ou 'right': onde a ilha fica na largura da tela
   player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
   showSeconds: false,
   hoverExpand: true,   // abrir ao passar o mouse
@@ -35,6 +36,7 @@ function config() {
 function setConfig(patch) {
   const next = { ...config() };
   if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
+  if ('hpos' in patch && ['left', 'center', 'right'].includes(patch.hpos)) next.hpos = patch.hpos;
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';

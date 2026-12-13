@@ -270,12 +270,29 @@ $('tInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { finishTimerEdit(true); e.preventDefault(); }
   if (e.key === 'Escape') { finishTimerEdit(false); e.preventDefault(); }
 });
-$('tInput').addEventListener('blur', () => finishTimerEdit(true));
+$('tInput').addEventListener('blur', () => { if (grabbing) { setTimeout(() => $('tInput').focus(), 0); return; } finishTimerEdit(true); });
 
 // A ilha normalmente não pega o teclado (para não roubar o foco de quem está usando o PC).
 // Só enquanto você digita (timer, notas), ela pede o teclado; depois devolve.
 let keyboardOwner = null;
-function grabKeyboard(el) { keyboardOwner = el; api.keyboard(true); setTimeout(() => el.focus(), 30); }
+let grabbing = false; // enquanto o Windows entrega o teclado, a caixa "pisca" sem foco: não é você saindo dela
+async function grabKeyboard(el) {
+  keyboardOwner = el;
+  grabbing = true;
+  el.focus();
+  // Pede o teclado ao Windows e espera a resposta. Se não vier, solta: a ilha não fica presa aberta
+  // e o que você digitar não vai parar em outro programa.
+  const ok = await api.keyboard(true);
+  setTimeout(() => { grabbing = false; }, 250);
+  if (keyboardOwner !== el) return;
+  if (ok) { el.focus(); return; }
+  grabbing = false;
+  el.blur();
+  releaseKeyboard();
+  if (el.id === 'tInput') finishTimerEdit(false);
+  if (el.id === 'notes') $('notesInfo').textContent = 'O Windows não deixou digitar agora. Clique de novo.';
+  scheduleCollapse(1500);
+}
 function releaseKeyboard() { keyboardOwner = null; api.keyboard(false); }
 
 function setTimerDuration(ms) {
@@ -331,7 +348,7 @@ function renderTimer() {
   $('tMinus').innerHTML = active ? 'Cancelar' : `${icon('minus')} 1 min`;
   $('tMinus').onclick = active ? cancelTimer : () => setTimerDuration(timer.duration - 60000);
   const min = Math.round(timer.duration / 60000);
-  document.querySelectorAll('#tPresets .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.min) === min));
+  document.querySelectorAll('#tPresets .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.min) * 60000 === timer.duration)); // só acende quando é exatamente aquele tempo
 }
 
 // Alarme do timer: o ÚNICO som da Ilha. Um toque suave e baixo, feito na hora (sem arquivo de som),
@@ -679,7 +696,12 @@ $('notes').addEventListener('input', () => {
   $('notesInfo').textContent = 'Salvando…';
   notesTimer = setTimeout(() => { localStorage.setItem(NOTES_KEY, $('notes').value); $('notesInfo').textContent = 'Salva neste PC'; }, 400);
 });
-$('notes').addEventListener('blur', () => { localStorage.setItem(NOTES_KEY, $('notes').value); if (keyboardOwner === $('notes')) releaseKeyboard(); scheduleCollapse(600); });
+$('notes').addEventListener('blur', () => {
+  localStorage.setItem(NOTES_KEY, $('notes').value);
+  if (grabbing) { setTimeout(() => $('notes').focus(), 0); return; } // piscada do Windows: volta o foco
+  if (keyboardOwner === $('notes')) releaseKeyboard();
+  scheduleCollapse(600);
+});
 $('notes').addEventListener('keydown', (e) => { if (e.key === 'Escape') $('notes').blur(); });
 $('notesCopy').onclick = async () => { const r = await api.copyText($('notes').value); $('notesInfo').textContent = r && r.ok ? 'Copiada.' : 'Não deu para copiar.'; };
 
@@ -795,12 +817,21 @@ function sendHit(force) {
 function scheduleCollapse(ms = 350) {
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => {
-    if (keyboardOwner) return; // digitando: fica aberta até terminar
+    // Digitando de verdade (com o teclado aqui): espera um pouco mais, mas não fica presa para sempre.
+    if (keyboardOwner && document.hasFocus() && document.activeElement === keyboardOwner && Date.now() - Math.max(lastPointerIn, lastKeyAt) < 8000) {
+      scheduleCollapse(1500);
+      return;
+    }
+    if (keyboardOwner) { keyboardOwner.blur(); releaseKeyboard(); }
     if ((mode === 'expanded' || mode === 'qr') && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
   }, ms);
 }
 function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
 
+let lastPointerIn = Date.now();
+let lastKeyAt = 0; // digitando: conta como "ainda usando a ilha"
+document.addEventListener('keydown', () => { lastKeyAt = Date.now(); });
+island.addEventListener('mousemove', () => { lastPointerIn = Date.now(); });
 island.addEventListener('mouseenter', () => {
   clearTimeout(collapseTimer);
   if (mode === 'compact' && cfg.hoverExpand && !drag.active && !demo.running) {
@@ -1042,12 +1073,12 @@ function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w
 
 island.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || mode === 'alert' || mode === 'offer' || mode === 'qr' || animBusy || demo.running) return;
-  if (e.target.closest('button, .bar, .file, .chip, input, .laps, .drop-empty')) return;
+  if (e.target.closest('button, .bar, .file, .chip, input, textarea, .editable, .laps, .drop-empty')) return;
   const r = wrap.getBoundingClientRect();
   Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });
   drag.cx = drag.cx0;
   jelly.lt = 0; jelly.svx = 0; jelly.svy = 0;
-  island.setPointerCapture(e.pointerId);
+  // Não "segura" o ponteiro aqui: isso desviaria o clique. Só segura quando o arrasto começa de verdade.
 });
 island.addEventListener('pointermove', (e) => {
   if (!drag.pressed || e.pointerId !== drag.id) return;
@@ -1057,6 +1088,7 @@ island.addEventListener('pointermove', (e) => {
     if (Math.hypot(dx, dy) < 6) return;
     // Começou a arrastar: vira pílula e passa a seguir o mouse pelo centro.
     drag.active = true;
+    try { island.setPointerCapture(e.pointerId); } catch { /* já solto */ }
     clearTimeout(expandTimer);
     if (mode !== 'compact') setMode('compact');
     wrap.classList.add('manual');
@@ -1142,6 +1174,9 @@ function endDrag(e) {
 }
 island.addEventListener('pointerup', endDrag);
 island.addEventListener('pointercancel', endDrag);
+// Soltou o botão fora da ilha antes de começar a arrastar: o arrasto não fica pendurado.
+document.addEventListener('pointerup', endDrag);
+window.addEventListener('blur', () => { if (drag.pressed && !drag.active) drag.pressed = false; });
 
 // Botãozinho no cartão: grudar no topo / soltar.
 $('dockBtn').onclick = () => {

@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('ilha', {
   demo: () => ipcRenderer.send('island:demo'),
   onDemo: (fn) => on('demo', fn),
   onAway: (fn) => on('away', fn),
-  keyboard: (on) => ipcRenderer.send('island:keyboard', !!on),
+  keyboard: (on) => ipcRenderer.invoke('island:keyboard', !!on),
   copyText: (t) => invoke('clip:write', t),
   sysStats: () => invoke('sys:stats'),
   share: {

@@ -398,10 +398,21 @@ ipcMain.handle('share:answer', safe((_e, id, ok) => share.answerOffer(String(id)
 ipcMain.handle('share:status', safe(() => share.status()));
 ipcMain.handle('share:openInbox', safe(async () => { fs.mkdirSync(share.status().inbox, { recursive: true }); return shell.openPath(share.status().inbox); }));
 // A ilha só pega o teclado enquanto você digita nela (timer, notas); depois devolve o foco.
-ipcMain.on('island:keyboard', (_e, on) => {
-  if (!island || island.isDestroyed()) return;
-  if (on) { island.setFocusable(true); island.focus(); island.webContents.focus(); }
-  else { island.setFocusable(false); island.blur(); }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Pede o teclado e responde se o Windows entregou mesmo (tenta algumas vezes antes de desistir).
+ipcMain.handle('island:keyboard', async (_e, on) => {
+  if (!island || island.isDestroyed()) return false;
+  if (!on) { island.setFocusable(false); island.blur(); return false; }
+  island.setFocusable(true);
+  const h = islandHwnd();
+  for (let i = 0; i < 4; i++) {
+    island.focus();
+    if (h) media.desk('focus ' + h); // o jeito forte, se o Windows recusar o normal
+    await wait(150 + i * 100);
+    if (island.isFocused()) { island.webContents.focus(); return true; }
+  }
+  island.setFocusable(false);
+  return false;
 });
 ipcMain.handle('clip:write', safe((_e, t) => { clipboard.writeText(String(t || '')); return true; }));
 // Processador, memória e disco (para a aba Sistema).

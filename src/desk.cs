@@ -26,6 +26,11 @@ namespace IlhaDesk {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint ThreadOf(IntPtr h, IntPtr pid);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
 
     const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3, ABE_TOP = 1;
     static IntPtr bar = IntPtr.Zero;
@@ -73,6 +78,25 @@ namespace IlhaDesk {
       d.rc.Bottom = d.rc.Top + height;
       SHAppBarMessage(ABM_SETPOS, ref d);
       return true;
+    }
+
+    // Entrega o teclado para a janela da ilha (só quando você clica para digitar nela).
+    // O Windows costuma recusar "roubar" o foco; ligar a fila de entrada à da janela da frente por um
+    // instante é o jeito aceito de conseguir.
+    public static bool Focus(long hwnd) {
+      IntPtr h = new IntPtr(hwnd);
+      IntPtr fg = GetForegroundWindow();
+      if (fg == h) return true;
+      uint fgThread = ThreadOf(fg, IntPtr.Zero);
+      uint target = ThreadOf(h, IntPtr.Zero);
+      uint me = GetCurrentThreadId();
+      bool a1 = fgThread != 0 && AttachThreadInput(me, fgThread, true);
+      bool a2 = fgThread != 0 && target != fgThread && AttachThreadInput(target, fgThread, true);
+      BringWindowToTop(h);
+      SetForegroundWindow(h);
+      if (a2) AttachThreadInput(target, fgThread, false);
+      if (a1) AttachThreadInput(me, fgThread, false);
+      return GetForegroundWindow() == h;
     }
 
     public static void RemoveBar() {

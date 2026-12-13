@@ -26,6 +26,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.setAppUserModelId('app.leve.ilha');
+// Notificações do Windows só no app instalado (que tem o atalho "Ilha" com ícone no menu Iniciar).
+// No modo de teste o Windows criaria um atalho "Electron" no menu Iniciar para mostrá-las.
 
 function config() { return store.config(); }
 
@@ -342,7 +344,7 @@ ipcMain.on('shelf:drag', async (e, p) => {
 });
 
 ipcMain.on('timer:done', (_e, label) => {
-  if (Notification.isSupported()) {
+  if (app.isPackaged && Notification.isSupported()) {
     // Sem o som padrão do Windows: o único som é o toque suave da própria ilha (que pode ser desligado).
     new Notification({ title: 'Ilha — tempo esgotado', body: label || 'O timer terminou.', icon: path.join(ROOT, 'build', 'icon.png'), silent: true }).show();
   }
@@ -369,7 +371,7 @@ share.on('received', (f) => {
 });
 share.on('offer', (o) => {
   sendIsland('share:offer', o);
-  if (Notification.isSupported()) new Notification({ title: 'Ilha — arquivos chegando', body: `${o.from} quer te enviar ${o.files.length} arquivo(s). Aceite na ilha.`, silent: true }).show();
+  if (app.isPackaged && Notification.isSupported()) new Notification({ title: 'Ilha — arquivos chegando', body: `${o.from} quer te enviar ${o.files.length} arquivo(s). Aceite na ilha.`, silent: true }).show();
 });
 ipcMain.handle('share:phone', safe(() => share.startPhone()));
 ipcMain.handle('share:phoneStop', safe(() => { share.stopPhone(); return true; }));

@@ -249,6 +249,21 @@
       <button class="pill-btn primary" id="offerYes">Aceitar</button>
     </div>
 
+    <!-- Assistente de voz -->
+    <div class="alert voice" id="voice">
+      <div class="vo-face">
+        <svg viewBox="0 0 48 44" aria-hidden="true">
+          <defs><linearGradient id="voRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--accent)"/><stop offset="1" style="stop-color: var(--accent-2)"/></linearGradient></defs>
+          <path class="vo-blob" d="M24 4.5C37 4.5 44 13.5 44 23.5C44 32.5 36.5 37.5 24 37.5C11.5 37.5 4 32.5 4 23.5C4 13.5 11 4.5 24 4.5Z"/>
+          <g class="vo-eyes"><ellipse cx="17" cy="21" rx="4.2" ry="5.2" fill="#fff"/><ellipse cx="31" cy="21" rx="4.2" ry="5.2" fill="#fff"/>
+            <g class="vo-pupils"><circle cx="18.2" cy="22" r="2.2" fill="#0a0a0a"/><circle cx="32.2" cy="22" r="2.2" fill="#0a0a0a"/></g></g>
+        </svg>
+      </div>
+      <div class="al-text"><strong id="voName">Pipo</strong><span class="vo-heard hidden" id="voHeard"></span><span id="voText">Ouvindo…</span></div>
+      <div class="vo-wave" id="voWave"><i></i><i></i><i></i><i></i><i></i></div>
+      <button class="pill-btn" id="voStop">Parar</button>
+    </div>
+
     <!-- Aviso de tempo esgotado -->
     <div class="alert" id="alert">
       <div class="al-icon"><i data-icon="bell"></i></div>
@@ -263,5 +278,6 @@
   <script src="players.js"></script>
   <script src="island.js"></script>
   <script src="pet.js"></script>
+  <script src="assistant.js"></script>
 </body>
 </html>

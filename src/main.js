@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard, dialog, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard, dialog, powerMonitor, globalShortcut } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const media = require('./media');
 const store = require('./store');
 const share = require('./share');
+const assistant = require('./assistant');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -400,6 +401,49 @@ function petPoll() {
 setTimeout(petPoll, 5000);
 ipcMain.on('island:petDemo', () => sendIsland('pet', { out: true, demo: true }));
 
+// ---------- Assistente de voz ----------
+// Atalho Ctrl + Alt + Espaço (de qualquer lugar): a Ilha escuta. Só fica registrado com o assistente
+// ligado e com chave; fora isso, nada roda.
+const AI_SHORTCUT = 'Control+Alt+Space';
+function applyShortcut() {
+  try { globalShortcut.unregister(AI_SHORTCUT); } catch { /* nada */ }
+  const s = assistant.settings();
+  if (s.enabled && s.hasKey) {
+    try { globalShortcut.register(AI_SHORTCUT, () => { if (island && island.isVisible()) sendIsland('assistant:go'); }); } catch { /* outro app já usa */ }
+  }
+}
+ipcMain.handle('assistant:get', safe(() => ({ ...assistant.settings(), shortcut: 'Ctrl + Alt + Espaço' })));
+ipcMain.handle('assistant:set', safe((_e, patch) => { const s = assistant.setSettings(patch || {}); applyShortcut(); broadcast('assistant', s); return s; }));
+ipcMain.handle('assistant:setKey', safe(async (_e, key) => { const s = await assistant.setKey(key); applyShortcut(); broadcast('assistant', s); return s; }));
+ipcMain.handle('assistant:ask', safe((_e, wav) => assistant.ask(String(wav || ''))));
+ipcMain.handle('assistant:speak', safe((_e, text, voice) => assistant.speak(String(text || '').slice(0, 600), voice)));
+ipcMain.on('assistant:try', () => { if (island && island.isVisible()) sendIsland('assistant:go'); });
+ipcMain.handle('assistant:keyPage', safe(() => shell.openExternal('https://aistudio.google.com/apikey')));
+ipcMain.handle('assistant:openSite', safe((_e, url) => {
+  let u = String(url || '').trim();
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  const parsed = new URL(u); // endereço inválido dá erro aqui
+  if (!/^https?:$/.test(parsed.protocol)) throw new Error('Endereço inválido.');
+  shell.openExternal(parsed.href);
+  return parsed.hostname;
+}));
+// Abre um programa pelo nome, procurando na lista do Menu Iniciar (o nome vai por variável, nunca colado no comando).
+ipcMain.handle('assistant:openApp', safe((_e, name) => new Promise((resolve, reject) => {
+  const q = String(name || '').trim().slice(0, 60);
+  if (!q) return reject(new Error('Qual programa?'));
+  // Nomes em português dos programas do Windows (que no seu PC podem estar em inglês, e vice-versa).
+  const ALIAS = { 'bloco de notas': 'Notepad', calculadora: 'Calculator', 'configurações': 'Settings', 'configuracoes': 'Settings', 'explorador de arquivos': 'File Explorer', 'gerenciador de tarefas': 'Task Manager', fotos: 'Photos', 'relógio': 'Clock', 'câmera': 'Camera', 'loja': 'Microsoft Store', 'prompt de comando': 'Command Prompt', terminal: 'Terminal', notepad: 'Bloco de Notas', calculator: 'Calculadora' };
+  const tries = [q, ALIAS[q.toLowerCase()]].filter(Boolean).join('|');
+  const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command',
+    "$apps=Get-StartApps; $a=$null; foreach($q in ($env:ILHA_APP -split '\\|')){ if(-not $a){ $a=$apps | Where-Object { $_.Name -eq $q } | Select-Object -First 1 }; if(-not $a){ $a=$apps | Where-Object { $_.Name -like ('*'+$q+'*') } | Sort-Object { $_.Name.Length } | Select-Object -First 1 } }; if($a){ Start-Process ('shell:AppsFolder\\'+$a.AppID); $a.Name } else { '' }"],
+  { windowsHide: true, env: { ...process.env, ILHA_APP: tries } });
+  let out = '';
+  ps.stdout.on('data', (d) => { out += d; });
+  const t = setTimeout(() => { ps.kill(); reject(new Error('Demorou demais.')); }, 15000);
+  ps.on('close', () => { clearTimeout(t); const n = out.trim(); if (n) resolve(n); else reject(new Error(`Não achei "${q}" no PC.`)); });
+  ps.on('error', (e2) => { clearTimeout(t); reject(e2); });
+})));
+
 // ---------- Enviar arquivos pelo Wi-Fi (celular e outras Ilhas na mesma rede) ----------
 // O que é enviado: os arquivos da prateleira (pastas ficam de fora; dá para compactar em .zip antes).
 const fileInfo = (p) => { let size = 0; try { size = fs.statSync(p).size; } catch { size = 0; } return { path: p, name: path.basename(p), size }; };
@@ -521,9 +565,11 @@ app.whenReady().then(() => {
   createTray();
   media.start();
   setupUpdater();
+  applyShortcut();
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { placeIsland(); applyBar(); });
   if (process.argv.includes('--settings')) openSettings();
 });
 
 app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* nada */ } });
 app.on('before-quit', () => { quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); });

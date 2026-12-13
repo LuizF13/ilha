@@ -165,3 +165,12 @@ body.dark .winbtns button:hover { background: rgba(255, 255, 255, 0.08); }
 body.dark .winbtns button.close:hover { background: #fafafa; color: #0a0a0a; }
 body.dark .scroller::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border: 3px solid transparent; background-clip: padding-box; }
 body.dark .brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
+
+/* Assistente de voz */
+.ai-keybox, .ai-voicebox { display: flex; gap: 8px; align-items: center; flex: none; }
+#aiKey, .ai-name, #aiVoice { height: 34px; border-radius: 10px; border: 1px solid var(--hair); background: var(--canvas); color: var(--ink); padding: 0 12px; font: inherit; font-size: 13px; outline: none; }
+#aiKey { width: 210px; }
+.ai-name { width: 160px; flex: none; }
+#aiVoice { width: 170px; cursor: pointer; }
+#aiKey:focus, .ai-name:focus, #aiVoice:focus { border-color: var(--ink); }
+#aiKeyState.ok { color: #16a34a; }

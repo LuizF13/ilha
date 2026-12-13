@@ -801,6 +801,7 @@ function sizeFor(m) {
   if (m === 'expanded') return EXPANDED;
   if (m === 'alert') return ALERT;
   if (m === 'offer') return { w: 420, h: 76, r: 38 };
+  if (m === 'voice') return { w: 460, h: 96, r: 44 };
   if (m === 'qr') return { w: 340, h: 388, r: 40 };
   return { w: compactSize.w, h: 36, r: 18 };
 }
@@ -1135,7 +1136,7 @@ function setStuck(on) {
 function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w / 2 })); }
 
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || mode === 'qr' || animBusy || demo.running) return;
+  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || mode === 'qr' || mode === 'voice' || animBusy || demo.running) return;
   if (e.target.closest('button, .bar, .file, .chip, input, textarea, .editable, .laps, .drop-empty')) return;
   const r = wrap.getBoundingClientRect();
   Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });

@@ -108,6 +108,64 @@ $('demoBtn').addEventListener('click', () => api.demo());
 $('pet').addEventListener('change', (e) => save({ pet: e.target.checked }));
 document.querySelectorAll('#petAfter button').forEach((b) => b.addEventListener('click', () => save({ petAfter: Number(b.dataset.v) })));
 $('petDemo').addEventListener('click', () => api.petDemo());
+
+// ---------- Assistente de voz ----------
+const VOICE_INFO = { Zephyr: 'Zephyr · alegre', Puck: 'Puck · animada', Kore: 'Kore · firme', Aoede: 'Aoede · leve', Leda: 'Leda · jovem', Charon: 'Charon · calma', Fenrir: 'Fenrir · empolgada', Orus: 'Orus · grave' };
+let ai = null;
+function paintAi() {
+  if (!ai) return;
+  $('aiOn').checked = !!ai.enabled;
+  $('aiKeyState').textContent = ai.hasKey ? 'Chave salva e funcionando. Para trocar, cole outra.' : 'Nenhuma chave ainda.';
+  $('aiKeyState').classList.toggle('ok', !!ai.hasKey);
+  if (document.activeElement !== $('aiName')) $('aiName').value = ai.name || '';
+  const sel = $('aiVoice');
+  if (sel.options.length !== (ai.voices || []).length) sel.innerHTML = (ai.voices || []).map((v) => `<option value="${v}">${VOICE_INFO[v] || v}</option>`).join('');
+  sel.value = ai.voice;
+  const ready = ai.enabled && ai.hasKey;
+  $('aiTry').disabled = !ready;
+  $('aiHear').disabled = !ai.hasKey;
+  if (ai.shortcut) $('aiShortcut').textContent = ai.shortcut;
+}
+api.assistant.get().then((r) => { if (r.ok) { ai = r.data; paintAi(); } });
+api.assistant.on((s) => { ai = { ...ai, ...s }; paintAi(); });
+async function aiSave(patch) { const r = await api.assistant.set(patch); if (r.ok) { ai = { ...ai, ...r.data }; paintAi(); } }
+$('aiOn').addEventListener('change', (e) => aiSave({ enabled: e.target.checked }));
+$('aiName').addEventListener('change', (e) => aiSave({ name: e.target.value }));
+$('aiVoice').addEventListener('change', (e) => aiSave({ voice: e.target.value }));
+$('aiGetKey').addEventListener('click', () => api.assistant.keyPage());
+$('aiKeySave').addEventListener('click', async () => {
+  const key = $('aiKey').value.trim();
+  if (!key) return;
+  $('aiKeySave').disabled = true;
+  $('aiKeyState').textContent = 'Testando a chave…';
+  const r = await api.assistant.setKey(key);
+  $('aiKeySave').disabled = false;
+  if (r.ok) {
+    $('aiKey').value = '';
+    ai = { ...ai, ...r.data };
+    if (!ai.enabled) await aiSave({ enabled: true }); // chave boa: já liga
+    paintAi();
+  } else {
+    $('aiKeyState').textContent = 'Essa chave não funcionou: ' + (r.error || 'confira e cole de novo.');
+    $('aiKeyState').classList.remove('ok');
+  }
+});
+$('aiTry').addEventListener('click', () => api.assistant.tryNow());
+// Exemplo da voz escolhida (é você que aperta; o som sai só aqui).
+$('aiHear').addEventListener('click', async () => {
+  $('aiHear').disabled = true;
+  const name = ($('aiName').value || 'Pipo').trim();
+  const r = await api.assistant.speak(`Oi! Eu sou o ${name}, o bichinho da sua ilha. É só me chamar!`, $('aiVoice').value);
+  if (r.ok && r.data && r.data.pcm) {
+    const bin = atob(r.data.pcm); const n = bin.length >> 1; const f = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 32768) x -= 65536; f[i] = x / 32768; }
+    const ctx = new AudioContext(); const b = ctx.createBuffer(1, n, r.data.rate); b.copyToChannel(f, 0);
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { ctx.close(); $('aiHear').disabled = false; }; s.start();
+  } else {
+    $('aiKeyState').textContent = r.ok ? 'Sua chave não tem acesso às vozes agora; ele vai responder só por escrito.' : (r.error || 'Não deu para tocar a voz.');
+    $('aiHear').disabled = false;
+  }
+});
 $('winButtons').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (b) save({ winButtons: b.dataset.v });

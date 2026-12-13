@@ -153,6 +153,41 @@
       </div>
     </section>
 
+    <section class="card" id="aiCard">
+      <h2>Assistente de voz</h2>
+      <p class="hint">Aperte <b id="aiShortcut">Ctrl + Alt + Espaço</b> em qualquer lugar e fale: o bichinho entende, responde com voz e faz pedidos (música, timer, anotar, abrir programas e sites). O microfone só liga enquanto ele está ouvindo.</p>
+      <div class="row">
+        <div class="label"><i data-icon="volume"></i><div><b>Ligar o assistente</b><span>Precisa de uma chave do Gemini (o Google dá de graça, com um limite por dia).</span></div></div>
+        <label class="switch"><input type="checkbox" id="aiOn"><span class="track"></span></label>
+      </div>
+      <div class="row ai-key">
+        <div class="label"><i data-icon="shield"></i><div><b>Chave do Gemini</b><span id="aiKeyState">Nenhuma chave ainda.</span></div></div>
+        <div class="ai-keybox">
+          <input type="password" id="aiKey" placeholder="Cole a chave aqui" spellcheck="false" autocomplete="off">
+          <button class="btn primary" id="aiKeySave">Salvar</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="open"></i><div><b>Pegar uma chave grátis</b><span>Abre o site do Google: entre com sua conta e clique em "Criar chave de API". Copie e cole aqui em cima.</span></div></div>
+        <button class="btn" id="aiGetKey">Abrir site</button>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="heart"></i><div><b>Nome do bichinho</b><span>É assim que ele se apresenta.</span></div></div>
+        <input type="text" id="aiName" class="ai-name" maxlength="24" spellcheck="false">
+      </div>
+      <div class="row ai-voice-row">
+        <div class="label"><i data-icon="music"></i><div><b>Voz</b><span>Vozes naturais do Gemini. "Ouvir" toca um exemplo.</span></div></div>
+        <div class="ai-voicebox">
+          <select id="aiVoice"></select>
+          <button class="btn" id="aiHear">Ouvir</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="play"></i><div><b>Testar agora</b><span>A ilha começa a ouvir. Fale, por exemplo: "liga um timer de 5 minutos".</span></div></div>
+        <button class="btn primary" id="aiTry">Testar</button>
+      </div>
+    </section>
+
     <section class="card demo-card">
       <div class="row">
         <div class="label"><i data-icon="demo"></i><div><b>Ver demonstração</b><span>A ilha mostra sozinha tudo o que sabe fazer: abre, fecha, vai para os cantos, gruda no topo e solta.</span></div></div>

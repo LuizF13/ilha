@@ -420,11 +420,12 @@ button:disabled { cursor: default; }
    MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
    Adaptado para a Ilha: prefixo ilha-loader, cores vindas do tema, e menor (abre e vira a pílula). */
 .ilha-loader {
-  --color-one: #7dd3fc;
-  --color-two: #1d4ed8;
-  --color-three: #7dd3fc80;
-  --color-four: #1d4ed880;
-  --color-five: #7dd3fc40;
+  /* Cor própria da Ilha: turquesa, de água de ilha (o Leve usa azul-índigo, #8ab4ff -> #4b3df5). */
+  --color-one: #5eead4;
+  --color-two: #0e7490;
+  --color-three: #5eead480;
+  --color-four: #0e749080;
+  --color-five: #5eead440;
   --time-animation: 2s;
   --size: 0.5;
   position: absolute; z-index: 3;

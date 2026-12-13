@@ -434,7 +434,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Pede o teclado e responde se o Windows entregou mesmo (tenta algumas vezes antes de desistir).
 ipcMain.handle('island:keyboard', async (_e, on) => {
   if (!island || island.isDestroyed()) return false;
-  if (!on) { island.setFocusable(false); island.blur(); return false; }
+  if (!on) { island.setFocusable(false); island.blur(); island.setAlwaysOnTop(true, 'screen-saver'); return false; }
   island.setFocusable(true);
   const h = islandHwnd();
   for (let i = 0; i < 4; i++) {
@@ -444,6 +444,7 @@ ipcMain.handle('island:keyboard', async (_e, on) => {
     if (island.isFocused()) { island.webContents.focus(); return true; }
   }
   island.setFocusable(false);
+  island.setAlwaysOnTop(true, 'screen-saver');
   return false;
 });
 ipcMain.handle('clip:write', safe((_e, t) => { clipboard.writeText(String(t || '')); return true; }));

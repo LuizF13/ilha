@@ -99,6 +99,26 @@ namespace IlhaDesk {
       return GetForegroundWindow() == h;
     }
 
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    // A ilha tem que ficar por cima de tudo. Às vezes o Windows a empurra para trás (ao trocar o foco,
+    // ao devolver o teclado); se alguma janela comum estiver acima dela, põe de volta no topo, sem roubar o foco.
+    public static bool KeepTop(long hwnd) {
+      IntPtr h = new IntPtr(hwnd);
+      if (!IsWindowVisible(h)) return false;
+      bool covered = false;
+      IntPtr w = GetWindow(h, 3); // a janela logo acima
+      for (int i = 0; w != IntPtr.Zero && i < 400; i++) {
+        if (IsWindowVisible(w) && (GetWindowLong(w, -20) & 0x8) == 0) { covered = true; break; }
+        w = GetWindow(w, 3);
+      }
+      if (!covered && (GetWindowLong(h, -20) & 0x8) != 0) return false;
+      // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
+      SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+      return true;
+    }
+
     public static void RemoveBar() {
       if (bar == IntPtr.Zero) return;
       var d = new APPBARDATA();

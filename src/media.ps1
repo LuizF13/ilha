@@ -160,6 +160,8 @@ function Poll-Fullscreen {
   $script:lastFsAt = $now
   $fs = $false
   try { $fs = [IlhaDesk.Desk]::Fullscreen($script:ownHwnd) } catch {}
+  # Fora de tela cheia, garante que a ilha continua por cima das outras janelas.
+  if (-not $fs -and $script:ownHwnd -ne 0) { try { [void][IlhaDesk.Desk]::KeepTop($script:ownHwnd) } catch {} }
   if ($fs -ne $script:lastFs) {
     $script:lastFs = $fs
     $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + '}'); $out.Flush()

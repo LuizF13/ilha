@@ -646,8 +646,11 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .pet-blush { fill: var(--accent); opacity: 0.45; }
 .pet-eyes { transform-origin: 24px 21px; animation: petBlink 4.2s steps(1, end) infinite; }
 @keyframes petBlink { 0%, 92% { transform: none; } 93%, 96% { transform: scaleY(0.12); } 97%, 100% { transform: none; } }
-.pet-pupils { transition: transform 0.3s; }
-.pet.look .pet-pupils { transform: translate(-2px, -1px); }
+.pet-pupil { transition: transform 0.3s; }
+.pet.look .pet-pupil { transform: translate(-2px, -1px); }
+.pet-eye.r { transform-origin: 31px 21px; transition: transform 0.12s; }
+.pet.wink .pet-eye.r { transform: scaleY(0.1); }
+.pet.wink .pet-eye.l .pet-pupil { transform: translate(1px, 1px); }
 .pet.walk .fl, .pet.walk .fr, .pet.walk .pet-body { animation: petStep 0.36s steps(1, end) infinite; }
 .pet.walk .fr { animation-delay: -0.18s; }
 .pet.walk .pet-body { animation-name: petBob; }
@@ -665,5 +668,7 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 /* Os olhinhos na pílula depois que ele volta */
 .pill-eyes { position: absolute; inset: 0; border-radius: inherit; background: #000; display: flex; align-items: center; justify-content: center; gap: 13px; opacity: 0; pointer-events: none; z-index: 6; transition: opacity 0.4s ease; }
 .pill-eyes.on { opacity: 1; }
-.pill-eyes i { width: 9px; height: 13px; border-radius: 50%; background: #fff; animation: petBlink 2.3s steps(1, end) infinite; }
+.pill-eyes i { width: 9px; height: 13px; border-radius: 50%; background: #fff; animation: petBlink 2.3s steps(1, end) infinite; transition: transform 0.12s; }
+.pill-eyes.wink i { animation: none; }
+.pill-eyes.wink i:last-child { transform: scaleY(0.12); }
 .island:not([data-mode="compact"]) .pill-eyes { display: none; }

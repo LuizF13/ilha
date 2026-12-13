@@ -17,8 +17,8 @@
       <path class="pet-blob" d="M24 4.5C37 4.5 44 13.5 44 23.5C44 32.5 36.5 37.5 24 37.5C11.5 37.5 4 32.5 4 23.5C4 13.5 11 4.5 24 4.5Z"/>
       <ellipse class="pet-shine" cx="15" cy="11" rx="5" ry="2.2"/>
       <g class="pet-eyes">
-        <ellipse cx="17" cy="21" rx="4.2" ry="5.2" fill="#fff"/><ellipse cx="31" cy="21" rx="4.2" ry="5.2" fill="#fff"/>
-        <g class="pet-pupils"><circle cx="18.2" cy="22" r="2.2" fill="#0a0a0a"/><circle cx="32.2" cy="22" r="2.2" fill="#0a0a0a"/></g>
+        <g class="pet-eye l"><ellipse cx="17" cy="21" rx="4.2" ry="5.2" fill="#fff"/><circle class="pet-pupil" cx="18.2" cy="22" r="2.2" fill="#0a0a0a"/></g>
+        <g class="pet-eye r"><ellipse cx="31" cy="21" rx="4.2" ry="5.2" fill="#fff"/><circle class="pet-pupil" cx="32.2" cy="22" r="2.2" fill="#0a0a0a"/></g>
       </g>
       <ellipse class="pet-blush" cx="11.5" cy="28" rx="3" ry="1.6"/><ellipse class="pet-blush" cx="36.5" cy="28" rx="3" ry="1.6"/>
     </g>
@@ -88,8 +88,9 @@
       timer = setTimeout(wander, 3000);
       return;
     }
-    if (Math.random() < 0.35) { // para e olha em volta
+    if (Math.random() < 0.35) { // para e olha em volta (e às vezes dá uma piscadinha de um olho só)
       setPose(Math.random() < 0.5 ? 'look' : '');
+      if (Math.random() < 0.4) setTimeout(wink, 700);
       timer = setTimeout(wander, 1800 + Math.random() * 3200);
       return;
     }
@@ -132,6 +133,12 @@
       a.onfinish = () => { el.className = 'pet hidden'; a.cancel(); state = 'home'; arrived(); };
     }, dur + 40);
   }
+  // Piscadinha: fecha só um olho, rapidinho.
+  function wink() {
+    if (state !== 'out' || el.classList.contains('sleep')) return;
+    el.classList.add('wink');
+    setTimeout(() => el.classList.remove('wink'), 520);
+  }
   function arrived() {
     island.classList.remove('link-burst', 'done-burst');
     void island.offsetWidth;
@@ -140,6 +147,8 @@
     bump();
     if (mode === 'compact') {
       eyes.classList.add('on');
+      setTimeout(() => eyes.classList.add('wink'), 1800); // já em casa, dá uma piscadinha para você
+      setTimeout(() => eyes.classList.remove('wink'), 2350);
       setTimeout(() => eyes.classList.remove('on'), 6500);
     }
   }

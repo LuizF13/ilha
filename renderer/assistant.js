@@ -111,7 +111,8 @@
       if (err) text = err;
     }
     show('speak', text, heard);
-    const v = await A.speak(text, ai.voice);
+    // Responde falando só se a pessoa ligou "Responder com voz"; senão, só escrito (mais leve e gasta menos da chave).
+    const v = ai.talk ? await A.speak(text, ai.voice) : { ok: false };
     if (r.my !== run) return;
     if (v.ok && v.data && v.data.pcm) await play(v.data.pcm, v.data.rate);
     else await new Promise((ok) => setTimeout(ok, Math.min(9000, 2200 + text.length * 55))); // sem voz: dá tempo de ler

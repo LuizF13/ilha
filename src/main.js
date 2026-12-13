@@ -6,6 +6,7 @@ const media = require('./media');
 const store = require('./store');
 const share = require('./share');
 const assistant = require('./assistant');
+const support = require('./support');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -441,6 +442,10 @@ ipcMain.handle('assistant:setKey', safe(async (_e, key) => { const s = await ass
 ipcMain.handle('assistant:ask', safe((_e, wav) => assistant.ask(String(wav || ''))));
 ipcMain.handle('assistant:speak', safe((_e, text, voice) => assistant.speak(String(text || '').slice(0, 600), voice)));
 ipcMain.on('assistant:try', () => { if (island && island.isVisible()) sendIsland('assistant:go'); });
+// Apoiar o projeto / suporte (dados do apoio.json do site).
+ipcMain.handle('support:get', safe(() => support.get().then((s) => ({ pix: s.pix, links: s.links, support: s.support }))));
+ipcMain.handle('support:open', safe((_e, url) => { if (!/^https:\/\//.test(String(url))) throw new Error('Link inválido.'); shell.openExternal(String(url)); return true; }));
+ipcMain.handle('support:mail', safe((_e, to) => { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(to))) throw new Error('E-mail inválido.'); shell.openExternal('mailto:' + to + '?subject=' + encodeURIComponent('Ilha ' + app.getVersion())); return true; }));
 ipcMain.handle('assistant:keyPage', safe(() => shell.openExternal('https://aistudio.google.com/apikey')));
 ipcMain.handle('assistant:openSite', safe((_e, url) => {
   let u = String(url || '').trim();

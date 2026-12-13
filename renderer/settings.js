@@ -109,6 +109,29 @@ $('pet').addEventListener('change', (e) => save({ pet: e.target.checked }));
 document.querySelectorAll('#petAfter button').forEach((b) => b.addEventListener('click', () => save({ petAfter: Number(b.dataset.v) })));
 $('petDemo').addEventListener('click', () => api.petDemo());
 
+// ---------- Apoiar e suporte ----------
+let sup = null;
+async function loadSupport() {
+  const r = await api.support.get();
+  sup = r.ok ? r.data : { pix: null, links: [], support: {} };
+  const has = !!(sup.pix || sup.links.length);
+  $('supportEmpty').textContent = has ? '' : 'As formas de apoio vão aparecer aqui em breve. Obrigado pela intenção!';
+  $('supportEmpty').classList.toggle('hidden', has);
+  $('supportPix').classList.toggle('hidden', !sup.pix);
+  if (sup.pix) $('pixQr').src = sup.pix.qr;
+  $('supportLinks').innerHTML = sup.links.map((l, i) => `<button class="support-link" data-i="${i}"><b>${l.title.replace(/</g, '&lt;')}</b>${l.desc ? `<span>${l.desc.replace(/</g, '&lt;')}</span>` : ''}</button>`).join('');
+  $('supportMail').classList.toggle('hidden', !sup.support.email);
+}
+$('supportBtn').addEventListener('click', () => {
+  const open = $('supportPanel').classList.toggle('hidden') === false;
+  $('supportBtn').textContent = open ? 'Fechar' : 'Apoiar';
+  if (open) loadSupport();
+});
+$('supportLinks').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && sup) api.support.open(sup.links[Number(b.dataset.i)].url); });
+$('pixCopy').addEventListener('click', async () => { if (!sup || !sup.pix) return; await api.copyText(sup.pix.code); $('pixCopy').textContent = 'Copiado!'; setTimeout(() => { $('pixCopy').textContent = 'Copiar Pix copia e cola'; }, 2000); });
+$('supportIssue').addEventListener('click', () => api.support.open('https://github.com/LuizF13/ilha/issues/new'));
+$('supportMail').addEventListener('click', () => { if (sup && sup.support.email) api.support.mail(sup.support.email); });
+
 // ---------- Assistente de voz ----------
 const VOICE_INFO = { Zephyr: 'Zephyr · alegre', Puck: 'Puck · animada', Kore: 'Kore · firme', Aoede: 'Aoede · leve', Leda: 'Leda · jovem', Charon: 'Charon · calma', Fenrir: 'Fenrir · empolgada', Orus: 'Orus · grave' };
 let ai = null;
@@ -124,6 +147,9 @@ function paintAi() {
   const ready = ai.enabled && ai.hasKey;
   $('aiTry').disabled = !ready;
   $('aiWake').checked = !!ai.wake;
+  $('aiTalk').checked = !!ai.talk;
+  $('aiVolRow').classList.toggle('off', !ai.talk);
+  $('aiVoiceRow').classList.toggle('off', !ai.talk);
   $('aiWake').closest('.switch').classList.toggle('off', !ready);
   const wl = ai.wakeLang || '';
   $('aiWakeText').textContent = !ai.wake ? 'Diga o nome dele (ex.: "Pipo") e ele atende. Quem escuta o nome é o próprio Windows, sem internet; nada sai do PC até ele atender.'
@@ -163,6 +189,7 @@ $('aiKeySave').addEventListener('click', async () => {
 });
 $('aiTry').addEventListener('click', () => api.assistant.tryNow());
 $('aiWake').addEventListener('change', (e) => aiSave({ wake: e.target.checked }));
+$('aiTalk').addEventListener('change', (e) => aiSave({ talk: e.target.checked }));
 $('aiVol').addEventListener('input', (e) => { ai.volume = Number(e.target.value); paintAi(); });
 $('aiVol').addEventListener('change', (e) => aiSave({ volume: Number(e.target.value) }));
 // Exemplo da voz escolhida (é você que aperta; o som sai só aqui).

@@ -174,3 +174,14 @@ body.dark .brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 #aiVoice { width: 170px; cursor: pointer; }
 #aiKey:focus, .ai-name:focus, #aiVoice:focus { border-color: var(--ink); }
 #aiKeyState.ok { color: #16a34a; }
+
+/* Apoiar e suporte */
+.support-panel { padding: 4px 0 14px; }
+.pix { display: flex; gap: 16px; align-items: center; padding: 12px; border-radius: 14px; background: var(--canvas); }
+.pix img { width: 132px; height: 132px; border-radius: 10px; background: #fff; padding: 4px; image-rendering: pixelated; flex: none; }
+.pix-txt { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pix-txt span { color: var(--mid); font-size: 12.5px; }
+.support-links { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.support-link { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--canvas); box-shadow: inset 0 0 0 1px var(--hair); }
+.support-link:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.support-link span { color: var(--mid); font-size: 12.5px; }

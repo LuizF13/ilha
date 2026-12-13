@@ -9,7 +9,7 @@ const path = require('path');
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const VOICES = ['Zephyr', 'Puck', 'Kore', 'Aoede', 'Leda', 'Charon', 'Fenrir', 'Orus'];
-const DEFAULTS = { enabled: false, name: 'Pipo', voice: 'Zephyr', key: '', wake: false, volume: 70 };
+const DEFAULTS = { enabled: false, name: 'Pipo', voice: 'Zephyr', key: '', wake: false, volume: 70, talk: false };
 const FAKE = !!process.env.ILHA_FAKE_AI; // testes: respostas prontas, sem internet e sem som
 
 const file = () => path.join(app.getPath('userData'), 'assistente.json');
@@ -27,7 +27,7 @@ function getKey() {
 }
 function settings() {
   const c = load();
-  return { enabled: !!c.enabled, name: c.name, voice: c.voice, voices: VOICES, hasKey: !!getKey() || FAKE, fake: FAKE, wake: !!c.wake, volume: Number.isFinite(c.volume) ? c.volume : 70 };
+  return { enabled: !!c.enabled, name: c.name, voice: c.voice, voices: VOICES, hasKey: !!getKey() || FAKE, fake: FAKE, wake: !!c.wake, volume: Number.isFinite(c.volume) ? c.volume : 70, talk: !!c.talk };
 }
 function setSettings(patch) {
   load();
@@ -35,6 +35,7 @@ function setSettings(patch) {
   if (typeof patch.name === 'string') cfg.name = patch.name.trim().slice(0, 24) || DEFAULTS.name;
   if (VOICES.includes(patch.voice)) cfg.voice = patch.voice;
   if ('wake' in patch) cfg.wake = !!patch.wake;
+  if ('talk' in patch) cfg.talk = !!patch.talk;
   if ('volume' in patch) cfg.volume = Math.max(5, Math.min(100, Math.round(Number(patch.volume) || 70)));
   save();
   return settings();

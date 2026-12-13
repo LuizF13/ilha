@@ -180,10 +180,14 @@
         <label class="switch"><input type="checkbox" id="aiWake"><span class="track"></span></label>
       </div>
       <div class="row">
+        <div class="label"><i data-icon="music"></i><div><b>Responder com voz</b><span>Desligado, ele responde só escrito na ilha (mais leve e gasta menos do limite grátis). Você fala do mesmo jeito.</span></div></div>
+        <label class="switch"><input type="checkbox" id="aiTalk"><span class="track"></span></label>
+      </div>
+      <div class="row" id="aiVolRow">
         <div class="label"><i data-icon="volume"></i><div><b>Volume da voz</b><span id="aiVolText">70%</span></div></div>
         <input type="range" id="aiVol" min="5" max="100" step="5">
       </div>
-      <div class="row ai-voice-row">
+      <div class="row ai-voice-row" id="aiVoiceRow">
         <div class="label"><i data-icon="music"></i><div><b>Voz</b><span>Vozes naturais do Gemini. "Ouvir" toca um exemplo.</span></div></div>
         <div class="ai-voicebox">
           <select id="aiVoice"></select>
@@ -193,6 +197,33 @@
       <div class="row">
         <div class="label"><i data-icon="play"></i><div><b>Testar agora</b><span>A ilha começa a ouvir. Fale, por exemplo: "liga um timer de 5 minutos".</span></div></div>
         <button class="btn primary" id="aiTry">Testar</button>
+      </div>
+    </section>
+
+    <section class="card" id="supportCard">
+      <h2>Apoiar e suporte</h2>
+      <div class="row">
+        <div class="label"><i data-icon="heart"></i><div><b>Apoiar o projeto</b><span>A Ilha é grátis e continua sendo. Se ela te ajuda e você quiser dar uma força (um cafezinho), é por aqui. Só se quiser.</span></div></div>
+        <button class="btn" id="supportBtn">Apoiar</button>
+      </div>
+      <div class="support-panel hidden" id="supportPanel">
+        <p class="muted" id="supportEmpty">Carregando…</p>
+        <div class="pix hidden" id="supportPix">
+          <img id="pixQr" alt="QR Code do Pix">
+          <div class="pix-txt">
+            <b>Pix</b>
+            <span>Aponte a câmera do app do banco para o QR Code, ou copie o código.</span>
+            <button class="btn" id="pixCopy">Copiar Pix copia e cola</button>
+          </div>
+        </div>
+        <div class="support-links" id="supportLinks"></div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="info"></i><div><b>Suporte</b><span>Achou um problema ou tem uma ideia? Conte para a gente.</span></div></div>
+        <div class="ai-keybox">
+          <button class="btn hidden" id="supportMail">Mandar e-mail</button>
+          <button class="btn" id="supportIssue">Relatar problema</button>
+        </div>
       </div>
     </section>
 

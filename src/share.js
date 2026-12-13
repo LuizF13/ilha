@@ -1,0 +1,339 @@
+// Enviar e receber arquivos pela rede local (mesmo Wi-Fi), como um AirDrop:
+//  - Celular: a ilha mostra um QR code; o celular abre uma página para baixar os arquivos da
+//    prateleira e mandar arquivos para o PC. Não precisa instalar nada no celular.
+//  - Ilhas por perto: PCs com a Ilha na mesma rede se encontram sozinhos; quem recebe sempre
+//    precisa aceitar antes de qualquer arquivo chegar.
+// Tudo fica dentro da rede da casa: nada passa pela internet. Só endereços de rede local entram.
+const http = require('http');
+const dgram = require('dgram');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { EventEmitter } = require('events');
+const { app } = require('electron');
+const QRCode = require('qrcode');
+
+const bus = new EventEmitter();
+const PORT = 48734;           // tenta sempre a mesma porta (se estiver ocupada, usa outra)
+const DISCOVERY_PORT = 48733; // anúncios "tem uma Ilha aqui" na rede local
+const MAX_FILE = 8 * 1024 ** 3;
+const myId = crypto.randomBytes(6).toString('hex');
+
+let server = null;
+let port = 0;
+let phoneToken = null;        // QR do celular: vale enquanto o compartilhamento estiver ligado
+let phoneTimer = null;
+let getFiles = () => [];      // arquivos da prateleira (o app informa)
+let visible = false;          // aparecer para outras Ilhas
+let udp = null;
+let announceTimer = null;
+let discovering = false;
+const peers = new Map();      // id -> { id, name, ip, port, seen }
+const offers = new Map();     // id da oferta -> { resolve, timer }
+const inbound = new Map();    // token de recebimento -> { left, until, files }
+
+const deviceName = () => (os.hostname() || 'PC').slice(0, 40);
+const inboxDir = () => path.join(app.getPath('downloads'), 'Ilha');
+
+// ---------- Segurança: só rede local ----------
+function isLocal(addr) {
+  const a = String(addr || '').replace(/^::ffff:/, '');
+  if (a === '127.0.0.1' || a === '::1') return true;
+  if (/^10\./.test(a) || /^192\.168\./.test(a) || /^169\.254\./.test(a)) return true;
+  const m = a.match(/^172\.(\d+)\./);
+  if (m && +m[1] >= 16 && +m[1] <= 31) return true;
+  return /^f[cd][0-9a-f]{2}:/i.test(a) || /^fe80:/i.test(a);
+}
+function lanAddresses() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const i of list || []) {
+      if (i.family !== 'IPv4' || i.internal || !isLocal(i.address) || /^169\.254\./.test(i.address)) continue;
+      if (/vEthernet|VirtualBox|VMware|Hyper-V|WSL|Radmin|ZeroTier|Tailscale|Loopback/i.test(name)) continue;
+      out.push({ name, address: i.address, netmask: i.netmask });
+    }
+  }
+  // Wi-Fi e Ethernet primeiro.
+  return out.sort((a, b) => (/wi-?fi|wlan|ethernet/i.test(b.name) ? 1 : 0) - (/wi-?fi|wlan|ethernet/i.test(a.name) ? 1 : 0));
+}
+function safeName(name) {
+  let n = path.basename(String(name || 'arquivo')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').trim();
+  if (!n) n = 'arquivo';
+  return n.slice(0, 180);
+}
+function uniquePath(dir, name) {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  let p = path.join(dir, name);
+  for (let i = 2; fs.existsSync(p); i++) p = path.join(dir, `${base} (${i})${ext}`);
+  return p;
+}
+function json(res, code, data) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); }
+function readJson(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('grande demais')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+// Grava um arquivo que está chegando na pasta Downloads\Ilha.
+function receiveFile(req, res, onDone) {
+  const name = safeName(decodeURIComponent(String(req.headers['x-file-name'] || 'arquivo')));
+  const size = Number(req.headers['content-length'] || 0);
+  if (size > MAX_FILE) return json(res, 413, { ok: false, error: 'Arquivo grande demais (máximo 8 GB).' });
+  fs.mkdirSync(inboxDir(), { recursive: true });
+  const dest = uniquePath(inboxDir(), name);
+  const tmp = dest + '.parcial';
+  const out = fs.createWriteStream(tmp);
+  let got = 0;
+  req.on('data', (c) => {
+    got += c.length;
+    if (got > MAX_FILE) { req.destroy(); out.destroy(); fs.rm(tmp, () => {}); }
+    else if (size) bus.emit('progress', { dir: 'in', name, pct: Math.round((got / size) * 100) });
+  });
+  req.pipe(out);
+  out.on('finish', () => {
+    fs.rename(tmp, dest, (err) => {
+      if (err) return json(res, 500, { ok: false });
+      onDone && onDone(dest);
+      bus.emit('received', { path: dest, name: path.basename(dest) });
+      json(res, 200, { ok: true });
+    });
+  });
+  req.on('aborted', () => { out.destroy(); fs.rm(tmp, () => {}); });
+  out.on('error', () => { fs.rm(tmp, () => {}); json(res, 500, { ok: false }); });
+}
+
+// ---------- Página do celular ----------
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function sizeTxt(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function phonePage(token) {
+  const files = getFiles();
+  const list = files.length
+    ? files.map((f, i) => `<a class="file" href="/p/${token}/f/${i}" download><span class="n">${esc(f.name)}</span><span class="s">${sizeTxt(f.size)} · baixar</span></a>`).join('')
+    : '<p class="muted">A prateleira da Ilha está vazia. Arraste arquivos para a ilha no PC e atualize esta página.</p>';
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ilha · ${esc(deviceName())}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:#fafafa;font:15px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;padding:22px 16px 40px;max-width:560px;margin:0 auto}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#171717;border-radius:999px;padding:6px 14px 6px 8px;font-weight:600;margin-bottom:18px}
+.dot{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#22d3ee,#3b82f6)}
+h1{font-size:22px;letter-spacing:-.02em;margin-bottom:4px}h2{font-size:15px;margin:26px 0 10px;color:#a3a3a3;font-weight:600}
+.muted{color:#a3a3a3;font-size:14px}.file{display:flex;flex-direction:column;background:#171717;border-radius:16px;padding:14px 16px;margin-bottom:8px;color:#fafafa;text-decoration:none}
+.file .n{font-weight:600;word-break:break-word}.file .s{color:#7dd3fc;font-size:13px;margin-top:2px}
+label.up{display:block;text-align:center;background:linear-gradient(90deg,#3b82f6,#22d3ee);color:#fff;font-weight:700;border-radius:16px;padding:16px;cursor:pointer}
+input[type=file]{display:none}#st{margin-top:12px;font-size:14px;color:#a3a3a3}
+.bar{height:6px;border-radius:3px;background:#262626;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#7dd3fc}
+</style></head><body>
+<div class="pill"><span class="dot"></span>Ilha</div>
+<h1>${esc(deviceName())}</h1><p class="muted">Conectado pela mesma rede Wi-Fi. Nada passa pela internet.</p>
+<h2>Arquivos da prateleira</h2>${list}
+<h2>Mandar para o PC</h2>
+<label class="up">Escolher arquivos<input id="f" type="file" multiple></label>
+<div id="st"></div><div class="bar"><i id="b"></i></div>
+<script>
+const f=document.getElementById('f'),st=document.getElementById('st'),b=document.getElementById('b');
+f.onchange=async()=>{const files=[...f.files];for(let i=0;i<files.length;i++){const x=files[i];st.textContent='Enviando '+x.name+' ('+(i+1)+' de '+files.length+')…';
+await new Promise((ok)=>{const r=new XMLHttpRequest();r.open('POST','/p/${token}/up');r.setRequestHeader('x-file-name',encodeURIComponent(x.name));
+r.upload.onprogress=e=>{if(e.lengthComputable)b.style.width=(e.loaded/e.total*100)+'%'};r.onload=r.onerror=()=>ok();r.send(x);});}
+st.textContent=files.length+(files.length>1?' arquivos chegaram':' arquivo chegou')+' no PC (pasta Downloads\\\\Ilha).';b.style.width='100%';f.value='';};
+</script></body></html>`;
+}
+
+// ---------- Servidor ----------
+async function handle(req, res) {
+  if (!isLocal(req.socket.remoteAddress)) { res.writeHead(403); return res.end(); }
+  const url = new URL(req.url, 'http://x');
+  const parts = url.pathname.split('/').filter(Boolean);
+  // Celular
+  if (parts[0] === 'p' && phoneToken && parts[1] === phoneToken) {
+    bumpPhoneTimer();
+    if (req.method === 'GET' && parts.length === 2) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(phonePage(phoneToken)); }
+    if (req.method === 'GET' && parts[2] === 'f') {
+      const f = getFiles()[Number(parts[3])];
+      if (!f || !fs.existsSync(f.path)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': f.size,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`
+      });
+      bus.emit('sent', { name: f.name, to: 'celular' });
+      return fs.createReadStream(f.path).pipe(res);
+    }
+    if (req.method === 'POST' && parts[2] === 'up') return receiveFile(req, res);
+  }
+  // Outra Ilha oferecendo arquivos: quem recebe precisa aceitar.
+  if (parts[0] === 'i' && parts[1] === 'offer' && req.method === 'POST') {
+    if (!visible) return json(res, 403, { ok: false, error: 'Essa Ilha não está visível.' });
+    let body;
+    try { body = await readJson(req); } catch { return json(res, 400, { ok: false }); }
+    const files = (Array.isArray(body.files) ? body.files : []).slice(0, 200).map((f) => ({ name: safeName(f.name), size: Math.max(0, Number(f.size) || 0) }));
+    if (!files.length) return json(res, 400, { ok: false });
+    const id = crypto.randomBytes(8).toString('hex');
+    const from = String(body.fromName || 'Uma Ilha').slice(0, 40);
+    const answer = await new Promise((resolve) => {
+      const timer = setTimeout(() => { offers.delete(id); resolve(false); }, 60000);
+      offers.set(id, { resolve: (v) => { clearTimeout(timer); offers.delete(id); resolve(v); } });
+      bus.emit('offer', { id, from, files, total: files.reduce((a, f) => a + f.size, 0) });
+    });
+    if (!answer) return json(res, 200, { ok: false, error: 'Recusado.' });
+    const token = crypto.randomBytes(16).toString('hex');
+    inbound.set(token, { left: files.length, until: Date.now() + 30 * 60000 });
+    return json(res, 200, { ok: true, token });
+  }
+  if (parts[0] === 'i' && parts[1] && inbound.has(parts[1]) && req.method === 'POST') {
+    const ticket = inbound.get(parts[1]);
+    if (Date.now() > ticket.until || ticket.left <= 0) { inbound.delete(parts[1]); return json(res, 410, { ok: false }); }
+    ticket.left--;
+    return receiveFile(req, res, () => { if (ticket.left <= 0) inbound.delete(parts[1]); });
+  }
+  res.writeHead(404);
+  res.end();
+}
+
+function ensureServer() {
+  if (server) return Promise.resolve(port);
+  return new Promise((resolve, reject) => {
+    const s = http.createServer((req, res) => { handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* já respondeu */ } }); });
+    s.on('error', (e) => {
+      if (e.code === 'EADDRINUSE' && !s._triedRandom) { s._triedRandom = true; s.listen(0, '0.0.0.0'); return; }
+      reject(e);
+    });
+    s.listen(PORT, '0.0.0.0', () => { server = s; port = s.address().port; resolve(port); });
+  });
+}
+function maybeStopServer() {
+  if (server && !phoneToken && !visible && !inbound.size) { server.close(); server = null; port = 0; }
+}
+
+// ---------- Celular (QR code) ----------
+function bumpPhoneTimer() {
+  clearTimeout(phoneTimer);
+  phoneTimer = setTimeout(stopPhone, 20 * 60000); // desliga sozinho depois de 20 min parado
+}
+async function startPhone() {
+  await ensureServer();
+  if (!phoneToken) phoneToken = crypto.randomBytes(12).toString('hex');
+  bumpPhoneTimer();
+  const ip = (lanAddresses()[0] || {}).address;
+  if (!ip) throw new Error('Este PC não está conectado a uma rede Wi-Fi ou cabo.');
+  const url = `http://${ip}:${port}/p/${phoneToken}`;
+  const qr = await QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: '#0a0a0a', light: '#ffffff' } });
+  return { url, qr, files: getFiles().length, inbox: inboxDir() };
+}
+function stopPhone() {
+  phoneToken = null;
+  clearTimeout(phoneTimer);
+  maybeStopServer();
+  bus.emit('phone-stopped');
+}
+
+// ---------- Ilhas por perto ----------
+function startDiscovery() {
+  if (udp) return;
+  discovering = true;
+  udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  udp.on('message', (msg, rinfo) => {
+    if (!isLocal(rinfo.address)) return;
+    let m;
+    try { m = JSON.parse(msg.toString('utf8')); } catch { return; }
+    if (!m || m.ilha !== 1 || m.id === myId) return;
+    if (m.ask && visible) announce(); // alguém procurando: responde na hora
+    if (!m.port) return;
+    const known = peers.has(m.id);
+    peers.set(m.id, { id: m.id, name: String(m.name || 'Ilha').slice(0, 40), ip: rinfo.address, port: Number(m.port), seen: Date.now() });
+    if (!known) bus.emit('peers', listPeers());
+  });
+  udp.on('error', () => {});
+  udp.bind(DISCOVERY_PORT, () => {
+    try { udp.setBroadcast(true); } catch { /* sem broadcast */ }
+    ask();
+  });
+  announceTimer = setInterval(() => {
+    if (visible) announce();
+    let changed = false;
+    for (const [id, p] of peers) if (Date.now() - p.seen > 9000) { peers.delete(id); changed = true; }
+    if (changed) bus.emit('peers', listPeers());
+  }, 3000);
+}
+function stopDiscovery() {
+  discovering = false;
+  clearInterval(announceTimer);
+  if (udp) { try { udp.close(); } catch { /* já fechado */ } udp = null; }
+  peers.clear();
+}
+function broadcast(obj) {
+  if (!udp) return;
+  const buf = Buffer.from(JSON.stringify(obj));
+  const targets = new Set(['255.255.255.255']);
+  for (const a of lanAddresses()) {
+    const ip = a.address.split('.').map(Number);
+    const mask = a.netmask.split('.').map(Number);
+    targets.add(ip.map((n, i) => (n | (~mask[i] & 255))).join('.'));
+  }
+  for (const t of targets) udp.send(buf, DISCOVERY_PORT, t, () => {});
+}
+function announce() { if (port) broadcast({ ilha: 1, id: myId, name: deviceName(), port }); }
+function ask() { broadcast({ ilha: 1, id: myId, ask: true }); }
+function listPeers() { return [...peers.values()].map((p) => ({ id: p.id, name: p.name })); }
+
+async function setVisible(on) {
+  visible = !!on;
+  if (visible) { await ensureServer(); startDiscovery(); announce(); }
+  else { maybeStopServer(); if (!discovering) stopDiscovery(); }
+  return visible;
+}
+
+// Envia os arquivos da prateleira para outra Ilha (ela precisa aceitar).
+function request(peer, pathname, { body, headers = {}, stream } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: peer.ip, port: peer.port, path: pathname, method: 'POST', headers, timeout: 70000 }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { resolve({ ok: false }); } });
+    });
+    req.on('timeout', () => req.destroy(new Error('A outra Ilha não respondeu.')));
+    req.on('error', reject);
+    if (stream) stream.pipe(req); else req.end(body);
+  });
+}
+async function sendTo(peerId) {
+  const peer = peers.get(peerId);
+  if (!peer) throw new Error('Essa Ilha sumiu da rede.');
+  const files = getFiles();
+  if (!files.length) throw new Error('A prateleira está vazia: arraste arquivos para a ilha primeiro.');
+  bus.emit('progress', { dir: 'out', name: 'Esperando ' + peer.name + ' aceitar…', pct: 0 });
+  const offer = await request(peer, '/i/offer', {
+    body: JSON.stringify({ fromId: myId, fromName: deviceName(), files: files.map((f) => ({ name: f.name, size: f.size })) }),
+    headers: { 'Content-Type': 'application/json' }
+  });
+  if (!offer.ok) throw new Error(peer.name + ' recusou ou não respondeu.');
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const stream = fs.createReadStream(f.path);
+    let sent = 0;
+    stream.on('data', (c) => { sent += c.length; bus.emit('progress', { dir: 'out', name: f.name, pct: Math.round((sent / Math.max(1, f.size)) * 100), i: i + 1, n: files.length }); });
+    const r = await request(peer, `/i/${offer.token}/${i}`, { stream, headers: { 'x-file-name': encodeURIComponent(f.name), 'Content-Length': f.size, 'Content-Type': 'application/octet-stream' } });
+    if (!r.ok) throw new Error('A transferência foi interrompida.');
+  }
+  bus.emit('sent', { name: files.length + ' arquivo(s)', to: peer.name });
+  return files.length;
+}
+
+function answerOffer(id, accept) {
+  const o = offers.get(id);
+  if (o) o.resolve(!!accept);
+  return !!o;
+}
+
+function stopAll() { stopPhone(); visible = false; stopDiscovery(); if (server) { server.close(); server = null; } }
+
+module.exports = {
+  on: (ev, fn) => bus.on(ev, fn),
+  setFilesSource: (fn) => { getFiles = fn; },
+  startPhone, stopPhone, setVisible, startDiscovery, stopDiscovery, sendTo, answerOffer, stopAll,
+  status: () => ({ phone: !!phoneToken, visible, peers: listPeers(), name: deviceName(), inbox: inboxDir() })
+};

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const media = require('./media');
 const store = require('./store');
+const share = require('./share');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -70,6 +71,7 @@ function createIsland() {
     island.webContents.setZoomFactor(config().scale);
     island.showInactive();
     applyIgnore(true); // mostrar a janela desfaz o "clique atravessa"; aplica de novo
+    setTimeout(applyBar, 300); // agora que a ilha apareceu, reserva a faixa do topo
     sendIsland('config', config());
     sendIsland('shelf', store.shelf());
     const last = media.last();
@@ -158,9 +160,10 @@ function createTray() {
   tray.on('right-click', () => tray.popUpContextMenu(menu()));
 }
 
+let hiddenByUser = false;
 function toggleIsland() {
   if (!island) return;
-  if (island.isVisible()) island.hide(); else { island.showInactive(); applyIgnore(true); }
+  if (island.isVisible()) { hiddenByUser = true; island.hide(); sendBar('bar off'); } else { hiddenByUser = false; island.showInactive(); applyIgnore(true); applyBar(); }
 }
 
 // ---------- Abrir junto com o Windows (chave Run do usuário no registro) ----------
@@ -178,6 +181,46 @@ function autoStartOn() {
 media.on('state', (s) => broadcast('media:state', s));
 media.on('art', (a) => sendIsland('media:art', a));
 media.on('audio', (list) => broadcast('media:audio', list));
+
+// ---------- Não ficar por cima dos outros apps ----------
+// Em jogo ou app em tela cheia, a ilha some; ao sair, volta. Fora disso, pode reservar a faixa do topo
+// (como a barra de tarefas faz embaixo): janelas maximizadas passam a começar logo abaixo da ilha.
+let away = false;
+let awayTimer = null;
+function islandHwnd() {
+  try { const b = island.getNativeWindowHandle(); return (b.length >= 8 ? b.readBigUInt64LE(0) : BigInt(b.readUInt32LE(0))).toString(); } catch { return null; }
+}
+function applyBar() {
+  if (!island || island.isDestroyed()) return;
+  const cfg = config();
+  const h = islandHwnd();
+  if (!cfg.reserveTop || away || !island.isVisible() || !h) { sendBar('bar off'); return; }
+  const d = screen.getPrimaryDisplay();
+  const sf = d.scaleFactor || 1;
+  const top = cfg.dock === 'top' ? 0 : cfg.offsetY;
+  const height = Math.round((top + 36 + 6) * cfg.scale * sf);
+  sendBar(`bar ${h} ${height} ${Math.round(d.bounds.x * sf)} ${Math.round((d.bounds.x + d.bounds.width) * sf)}`);
+}
+// Só manda quando muda: reservar a faixa muda a área de trabalho, o que avisa "tela mudou" de novo.
+let lastBar = '';
+function sendBar(line) { if (line === lastBar) return; lastBar = line; media.desk(line); }
+media.on('ready', () => { const h = islandHwnd(); if (h) media.desk('own ' + h); lastBar = ''; applyBar(); });
+media.on('fs', (fs) => {
+  if (!island || island.isDestroyed()) return;
+  const want = fs && config().hideFullscreen;
+  if (want === away) return;
+  away = want;
+  clearTimeout(awayTimer);
+  if (away) {
+    sendIsland('away', true);       // some com animação...
+    sendBar('bar off');              // ...e devolve o espaço do topo para o jogo
+    awayTimer = setTimeout(() => { if (away && island.isVisible()) island.hide(); }, 450);
+  } else {
+    if (!island.isVisible() && !hiddenByUser) { island.showInactive(); applyIgnore(true); }
+    sendIsland('away', false);
+    applyBar();
+  }
+});
 
 // ---------- IPC ----------
 const safe = (fn) => async (e, ...args) => {
@@ -231,6 +274,8 @@ ipcMain.handle('config:set', safe((_e, patch) => {
   if (patch && 'autoStart' in patch) { applyAutoStart(patch.autoStart); delete patch.autoStart; }
   const cfg = store.setConfig(patch || {});
   placeIsland();
+  applyBar();
+  if (!cfg.hideFullscreen && away) { away = false; if (!hiddenByUser) { island.showInactive(); applyIgnore(true); } sendIsland('away', false); }
   broadcast('config', cfg);
   return { ...cfg, autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() };
 }));
@@ -305,6 +350,60 @@ ipcMain.on('timer:done', (_e, label) => {
 
 ipcMain.on('settings:open', () => openSettings());
 ipcMain.on('island:demo', () => sendIsland('demo'));
+
+// ---------- Enviar arquivos pelo Wi-Fi (celular e outras Ilhas na mesma rede) ----------
+// O que é enviado: os arquivos da prateleira (pastas ficam de fora; dá para compactar em .zip antes).
+share.setFilesSource(() => store.shelf().filter((f) => f.exists && !f.dir).map((f) => {
+  let size = 0;
+  try { size = fs.statSync(f.path).size; } catch { size = 0; }
+  return { path: f.path, name: f.name, size };
+}));
+share.on('peers', (p) => sendIsland('share:peers', p));
+share.on('progress', (p) => sendIsland('share:progress', p));
+share.on('sent', (p) => sendIsland('share:sent', p));
+share.on('phone-stopped', () => sendIsland('share:phoneStopped'));
+share.on('received', (f) => {
+  const s = store.addShelf([f.path]); // o que chega entra na prateleira (fica em Downloads\Ilha)
+  broadcast('shelf', s);
+  sendIsland('share:received', f);
+});
+share.on('offer', (o) => {
+  sendIsland('share:offer', o);
+  if (Notification.isSupported()) new Notification({ title: 'Ilha — arquivos chegando', body: `${o.from} quer te enviar ${o.files.length} arquivo(s). Aceite na ilha.`, silent: true }).show();
+});
+ipcMain.handle('share:phone', safe(() => share.startPhone()));
+ipcMain.handle('share:phoneStop', safe(() => { share.stopPhone(); return true; }));
+ipcMain.handle('share:visible', safe((_e, on) => share.setVisible(on)));
+ipcMain.handle('share:discover', safe((_e, on) => { if (on) share.startDiscovery(); else if (!share.status().visible) share.stopDiscovery(); return share.status(); }));
+ipcMain.handle('share:send', safe((_e, id) => share.sendTo(String(id))));
+ipcMain.handle('share:answer', safe((_e, id, ok) => share.answerOffer(String(id), !!ok)));
+ipcMain.handle('share:status', safe(() => share.status()));
+ipcMain.handle('share:openInbox', safe(async () => { fs.mkdirSync(share.status().inbox, { recursive: true }); return shell.openPath(share.status().inbox); }));
+// A ilha só pega o teclado enquanto você digita nela (timer, notas); depois devolve o foco.
+ipcMain.on('island:keyboard', (_e, on) => {
+  if (!island || island.isDestroyed()) return;
+  if (on) { island.setFocusable(true); island.focus(); island.webContents.focus(); }
+  else { island.setFocusable(false); island.blur(); }
+});
+ipcMain.handle('clip:write', safe((_e, t) => { clipboard.writeText(String(t || '')); return true; }));
+// Processador, memória e disco (para a aba Sistema).
+const os = require('os');
+let lastCpu = os.cpus();
+ipcMain.handle('sys:stats', safe(() => {
+  const now = os.cpus();
+  let idle = 0;
+  let total = 0;
+  now.forEach((c, i) => {
+    const p = lastCpu[i] ? lastCpu[i].times : { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 };
+    const t = c.times;
+    idle += t.idle - p.idle;
+    total += (t.user - p.user) + (t.nice - p.nice) + (t.sys - p.sys) + (t.idle - p.idle) + (t.irq - p.irq);
+  });
+  lastCpu = now;
+  let disk = null;
+  try { const s = fs.statfsSync(process.env.SystemDrive ? process.env.SystemDrive + '\\' : 'C:\\'); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch { disk = null; }
+  return { cpu: total > 0 ? Math.round((1 - idle / total) * 100) : 0, totalMem: os.totalmem(), freeMem: os.freemem(), uptime: os.uptime(), disk };
+}));
 ipcMain.on('settings:close', () => settingsWin?.close());
 ipcMain.on('settings:minimize', () => settingsWin?.minimize());
 
@@ -338,11 +437,9 @@ app.whenReady().then(() => {
   createTray();
   media.start();
   setupUpdater();
-  screen.on('display-metrics-changed', placeIsland);
-  screen.on('display-added', placeIsland);
-  screen.on('display-removed', placeIsland);
+  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { placeIsland(); applyBar(); });
   if (process.argv.includes('--settings')) openSettings();
 });
 
 app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
-app.on('before-quit', () => { quitting = true; media.stop(); });
+app.on('before-quit', () => { quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); });

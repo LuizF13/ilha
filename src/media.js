@@ -53,6 +53,8 @@ function handleLine(line) {
     realAudio = (Array.isArray(msg.data) ? msg.data : []).filter((a) => a && !own.has(a.pid) && a.pid !== process.pid);
     lastAudio = [...realAudio, ...fakeAudio()];
     bus.emit('audio', lastAudio);
+  } else if (msg.type === 'fs') {
+    bus.emit('fs', !!msg.data);
   } else if (msg.type === 'art') {
     let url = null;
     if (msg.data) {
@@ -86,6 +88,7 @@ function start() {
   });
   proc.stderr.on('data', () => {});
   proc.stdin.on('error', () => {});
+  setTimeout(() => bus.emit('ready'), 50); // ponte nova: o app manda de novo a janela da ilha e a faixa do topo
   proc.on('exit', () => {
     proc = null;
     if (stopped) return;
@@ -97,7 +100,8 @@ function start() {
 
 function stop() {
   stopped = true;
-  if (proc) { try { proc.stdin.end(); proc.kill(); } catch { /* já fechou */ } }
+  // Fecha a entrada: a ponte libera a faixa do topo e sai sozinha; se demorar, é encerrada.
+  if (proc) { const p = proc; try { p.stdin.end(); } catch { /* já fechou */ } setTimeout(() => { try { p.kill(); } catch { /* já saiu */ } }, 1500); }
 }
 
 const ALLOWED = new Set(['play', 'pause', 'toggle', 'next', 'prev', 'seek']);
@@ -105,6 +109,12 @@ function command(cmd, id, arg) {
   if (!proc || !ALLOWED.has(cmd) || typeof id !== 'string') return;
   let line = `${cmd} ${encodeURIComponent(id)}`;
   if (cmd === 'seek') line += ' ' + Math.max(0, Number(arg) || 0).toFixed(2);
+  proc.stdin.write(line + '\n');
+}
+
+// Comandos da convivência com os outros apps (faixa reservada no topo, janela da própria ilha).
+function desk(line) {
+  if (!proc || typeof line !== 'string' || !/^(own \d+|bar off|bar \d+ \d+ -?\d+ -?\d+)$/.test(line)) return;
   proc.stdin.write(line + '\n');
 }
 
@@ -131,7 +141,7 @@ function focusPlayer(id) {
 }
 
 module.exports = {
-  start, stop, command, focusPlayer, mute,
+  start, stop, command, focusPlayer, mute, desk,
   audio: () => lastAudio,
   on: (ev, fn) => bus.on(ev, fn),
   last: () => lastState,

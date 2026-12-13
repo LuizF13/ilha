@@ -11,7 +11,14 @@ const DEFAULTS = {
   player: 'auto',      // 'auto' ou o id de um player fixo (ex.: Spotify.exe)
   showSeconds: false,
   hoverExpand: true,   // abrir ao passar o mouse
-  timerSound: true,    // toque suave quando o timer acaba (o único som da Ilha)
+  timerSound: true,
+  theme: 'blue',       // cor de destaque: blue, mono, purple, green, orange, pink, rainbow
+  glow: true,          // (antigo) brilho ligado/desligado
+  fx: 'inside',
+  artColors: true,     // usa as cores da capa da música (ou do ícone do app) no efeito        // efeito quando ativa: 'inside' (dentro da ilha), 'both' (dentro e fora) ou 'off'
+  appearance: 'light', // janela de configurações: light, dark ou system
+  reserveTop: true,    // reserva a faixa do topo: janelas maximizadas ficam abaixo da ilha
+  hideFullscreen: true, // some em jogos e apps em tela cheia    // toque suave quando o timer acaba (o único som da Ilha)
   winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
   autoStartAsked: false
 };
@@ -38,12 +45,15 @@ function config() {
 function setConfig(patch) {
   const next = { ...config() };
   if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
+  if ('theme' in patch && ['blue', 'mono', 'purple', 'green', 'orange', 'pink', 'rainbow'].includes(patch.theme)) next.theme = patch.theme;
+  if ('fx' in patch && ['inside', 'both', 'off'].includes(patch.fx)) next.fx = patch.fx;
+  if ('appearance' in patch && ['light', 'dark', 'system'].includes(patch.appearance)) next.appearance = patch.appearance;
   if ('winButtons' in patch && (patch.winButtons === 'mac' || patch.winButtons === 'windows')) next.winButtons = patch.winButtons;
   if ('hpos' in patch && ['left', 'center', 'right'].includes(patch.hpos)) next.hpos = patch.hpos;
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors']) if (k in patch) next[k] = !!patch[k];
   cfg = next;
   write('config.json', cfg);
   return cfg;

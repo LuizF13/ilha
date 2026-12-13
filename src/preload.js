@@ -7,6 +7,21 @@ contextBridge.exposeInMainWorld('ilha', {
   hit: (rects) => ipcRenderer.send('island:hit', rects),
   demo: () => ipcRenderer.send('island:demo'),
   onDemo: (fn) => on('demo', fn),
+  onAway: (fn) => on('away', fn),
+  keyboard: (on) => ipcRenderer.send('island:keyboard', !!on),
+  copyText: (t) => invoke('clip:write', t),
+  sysStats: () => invoke('sys:stats'),
+  share: {
+    phone: () => invoke('share:phone'),
+    phoneStop: () => invoke('share:phoneStop'),
+    visible: (on) => invoke('share:visible', on),
+    discover: (on) => invoke('share:discover', on),
+    send: (id) => invoke('share:send', id),
+    answer: (id, ok) => invoke('share:answer', id, ok),
+    status: () => invoke('share:status'),
+    openInbox: () => invoke('share:openInbox'),
+    on: (ev, fn) => on('share:' + ev, fn)
+  },
   media: {
     cmd: (cmd, id, arg) => ipcRenderer.send('media:cmd', cmd, id, arg),
     focus: (id) => invoke('media:focus', id),

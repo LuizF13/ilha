@@ -29,6 +29,54 @@
     </div>
 
     <section class="card">
+      <h2>Tema</h2>
+      <div class="row">
+        <div class="label"><i data-icon="palette"></i><div><b>Cor da ilha</b><span>Usada no brilho, nas barrinhas de som e no progresso.</span></div></div>
+        <div class="swatches" id="theme">
+          <button data-v="blue" title="Azul"></button>
+          <button data-v="purple" title="Roxo"></button>
+          <button data-v="green" title="Verde"></button>
+          <button data-v="orange" title="Laranja"></button>
+          <button data-v="pink" title="Rosa"></button>
+          <button data-v="mono" title="Branco"></button>
+          <button data-v="rainbow" title="Arco-íris (vai mudando de cor)"></button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="logo"></i><div><b>Efeito quando ativa</b><span>Uma luz que passeia por dentro da ilha enquanto toca música, som ou timer. "Dentro e fora" soma um brilho que segue o contorno dela.</span></div></div>
+        <div class="seg" id="fx">
+          <button data-v="inside">Dentro</button>
+          <button data-v="both">Dentro e fora</button>
+          <button data-v="off">Desligado</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="music"></i><div><b>Cores da música</b><span>O efeito pega as cores da capa da música (ou do ícone do app que está tocando). Desligado, usa a cor escolhida acima.</span></div></div>
+        <label class="switch"><input type="checkbox" id="artColors"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="moon"></i><div><b>Modo escuro</b><span>Para esta janela de configurações. A ilha já é escura.</span></div></div>
+        <div class="seg" id="appearance">
+          <button data-v="light">Claro</button>
+          <button data-v="dark">Escuro</button>
+          <button data-v="system">Do Windows</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Não ficar por cima dos apps</h2>
+      <div class="row">
+        <div class="label"><i data-icon="top"></i><div><b>Reservar o espaço do topo</b><span>As janelas maximizadas (Discord, navegador...) descem um pouquinho e começam logo abaixo da ilha.</span></div></div>
+        <label class="switch"><input type="checkbox" id="reserveTop"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="game"></i><div><b>Sumir em jogos e tela cheia</b><span>Quando um jogo ou vídeo ocupa a tela toda, a ilha some e volta sozinha depois.</span></div></div>
+        <label class="switch"><input type="checkbox" id="hideFullscreen"><span class="track"></span></label>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>Aparência e posição</h2>
       <div class="row">
         <div class="label"><i data-icon="display"></i><div><b>Tamanho</b><span>O tamanho da ilha na tela.</span></div></div>

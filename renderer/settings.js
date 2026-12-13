@@ -35,6 +35,14 @@ function paint() {
   $('offsetText').textContent = docked ? 'Só vale quando a ilha está flutuando.' : `${off.value} pontos abaixo da borda da tela.`;
   $('showSeconds').checked = !!cfg.showSeconds;
   $('timerSound').checked = cfg.timerSound !== false;
+  const fx = cfg.fx || (cfg.glow === false ? 'off' : 'inside');
+  document.querySelectorAll('#fx button').forEach((b) => b.classList.toggle('active', b.dataset.v === fx));
+  $('reserveTop').checked = cfg.reserveTop !== false;
+  $('artColors').checked = cfg.artColors !== false;
+  $('hideFullscreen').checked = cfg.hideFullscreen !== false;
+  document.querySelectorAll('#theme button').forEach((b) => b.classList.toggle('active', b.dataset.v === (cfg.theme || 'blue')));
+  document.querySelectorAll('#appearance button').forEach((b) => b.classList.toggle('active', b.dataset.v === (cfg.appearance || 'light')));
+  applyAppearance();
   const wb = cfg.winButtons === 'windows' ? 'windows' : 'mac';
   document.body.classList.toggle('wb-windows', wb === 'windows');
   document.querySelectorAll('#winButtons button').forEach((b) => b.classList.toggle('active', b.dataset.v === wb));
@@ -104,6 +112,19 @@ $('offsetPresets').addEventListener('click', (e) => {
 });
 $('showSeconds').addEventListener('change', (e) => save({ showSeconds: e.target.checked }));
 $('timerSound').addEventListener('change', (e) => save({ timerSound: e.target.checked }));
+$('fx').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ fx: b.dataset.v }); });
+$('reserveTop').addEventListener('change', (e) => save({ reserveTop: e.target.checked }));
+$('artColors').addEventListener('change', (e) => save({ artColors: e.target.checked }));
+$('hideFullscreen').addEventListener('change', (e) => save({ hideFullscreen: e.target.checked }));
+$('theme').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ theme: b.dataset.v }); });
+$('appearance').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ appearance: b.dataset.v }); });
+// Modo escuro: claro, escuro ou igual ao Windows.
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  const a = cfg.appearance || 'light';
+  document.body.classList.toggle('dark', a === 'dark' || (a === 'system' && darkQuery.matches));
+}
+darkQuery.addEventListener('change', applyAppearance);
 $('hoverExpand').addEventListener('change', (e) => save({ hoverExpand: e.target.checked }));
 $('autoStart').addEventListener('change', (e) => save({ autoStart: e.target.checked }));
 

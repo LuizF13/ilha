@@ -8,7 +8,7 @@ fillIcons();
 
 const island = $('island');
 const wrap = $('wrap');
-const EXPANDED = { w: 400, h: 212, r: 34 };
+const EXPANDED = { w: 440, h: 212, r: 34 };
 const ALERT = { w: 360, h: 76, r: 38 };
 
 let cfg = { offsetY: 8, showSeconds: false, hoverExpand: true, player: 'auto' };
@@ -127,6 +127,11 @@ function audioSources() {
   return out;
 }
 const sources = () => [...sessions, ...audioSources()];
+function sourceRank(x) {
+  if (/spotify/i.test(x.id)) return 0;
+  if (x.kind !== 'audio' && /chrome|msedge|edge|firefox|opera|brave|youtube|308046B0AF4A39CB/i.test(x.id)) return 1;
+  return x.kind === 'audio' ? 3 : 2;
+}
 const startedAt = (x) => (x.kind === 'audio' ? x.st.loudStart : playStarted.get(x.id) || 0);
 // Nível de som (0 a 1, em escala de ouvido) de um player ou app, quando o Windows informa.
 function levelFor(x) {
@@ -151,7 +156,9 @@ function chosen() {
   }
   if (manualPick) { const m = all.find((s) => s.id === manualPick); if (m) return m; manualPick = null; }
   const playing = all.filter((s) => s.status === 4);
-  if (playing.length) return playing.sort((a, b) => startedAt(b) - startedAt(a))[0];
+  // Prioridade quando várias coisas tocam juntas: Spotify, depois YouTube (vídeo no navegador),
+  // depois outros players, e por último o som de apps (jogos, Discord...). Empate: o mais recente.
+  if (playing.length) return playing.sort((a, b) => sourceRank(a) - sourceRank(b) || startedAt(b) - startedAt(a))[0];
   const prev = all.find((s) => s.id === shownId);
   if (prev) return prev;
   return sessions.find((s) => s.title) || all[0];
@@ -215,13 +222,65 @@ function saveTimer() { localStorage.setItem(T_KEY, JSON.stringify(timer)); }
 const timerLeft = () => (timer.running ? timer.endAt - Date.now() : timer.remaining);
 const timerActive = () => timer.running || (timer.remaining > 0 && timer.remaining < timer.duration);
 function timerLabel() {
-  const min = Math.round(timer.duration / 60000);
+  const sec = Math.round(timer.duration / 1000);
+  if (sec < 60) return `Timer de ${sec} s`;
+  if (sec % 60) return `Timer de ${fmtTimer(timer.duration)}`;
+  const min = sec / 60;
   return min >= 60 && min % 60 === 0 ? `Timer de ${min / 60} h` : `Timer de ${min} min`;
 }
 
+// ---------- Digitar o tempo do timer pelo teclado ----------
+// Aceita "5" (minutos), "1:30" (min:seg), "1:00:00" (h:min:seg), "90s", "25m", "1h30".
+function parseDuration(text) {
+  const t = String(text || '').trim().toLowerCase().replace(',', '.');
+  if (!t) return null;
+  let m;
+  if ((m = t.match(/^(\d+):(\d{1,2}):(\d{1,2})$/))) return ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000;
+  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return (+m[1] * 60 + +m[2]) * 1000;
+  if ((m = t.match(/^(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*(?:m|min))?\s*(?:(\d+)\s*s)?$/)) && (m[1] || m[2] || m[3])) {
+    return Math.round(((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000);
+  }
+  if ((m = t.match(/^(\d+)h(\d+)$/))) return (+m[1] * 3600 + +m[2] * 60) * 1000;
+  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(+t * 60000);
+  return null;
+}
+function editTimer() {
+  if (timer.running || timerActive()) return;
+  const inp = $('tInput');
+  $('tDisplay').classList.add('hidden');
+  inp.classList.remove('hidden');
+  inp.value = fmtTimer(timer.duration);
+  grabKeyboard(inp);
+  inp.select();
+}
+function finishTimerEdit(apply) {
+  const inp = $('tInput');
+  if (inp.classList.contains('hidden')) return;
+  if (apply) {
+    const ms = parseDuration(inp.value);
+    if (ms) setTimerDuration(ms);
+  }
+  inp.classList.add('hidden');
+  $('tDisplay').classList.remove('hidden');
+  releaseKeyboard();
+  renderTimer();
+}
+$('tDisplay').addEventListener('click', editTimer);
+$('tInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { finishTimerEdit(true); e.preventDefault(); }
+  if (e.key === 'Escape') { finishTimerEdit(false); e.preventDefault(); }
+});
+$('tInput').addEventListener('blur', () => finishTimerEdit(true));
+
+// A ilha normalmente não pega o teclado (para não roubar o foco de quem está usando o PC).
+// Só enquanto você digita (timer, notas), ela pede o teclado; depois devolve.
+let keyboardOwner = null;
+function grabKeyboard(el) { keyboardOwner = el; api.keyboard(true); setTimeout(() => el.focus(), 30); }
+function releaseKeyboard() { keyboardOwner = null; api.keyboard(false); }
+
 function setTimerDuration(ms) {
   if (timer.running) return;
-  timer.duration = Math.max(60000, Math.min(ms, 24 * 3600000));
+  timer.duration = Math.max(5000, Math.min(ms, 24 * 3600000));
   timer.remaining = timer.duration;
   saveTimer();
   renderTimer();
@@ -505,9 +564,119 @@ function setTab(t) {
   if (t === 'timer') renderTimer();
   if (t === 'stopwatch') renderSw(true);
   if (t === 'shelf') renderShelf();
+  sysTick(t === 'system' && mode === 'expanded');
+  if (t === 'share') renderShare(); else api.share.discover(false);
   requestAnimationFrame(renderMedia);
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+
+// ---------- Enviar pelo Wi-Fi ----------
+// Celular: QR code (o celular abre uma página e baixa/manda arquivos). Ilhas por perto: outros PCs
+// com a Ilha na mesma rede. O que vai é o que está na prateleira; o que chega vai para Downloads\Ilha.
+let shareMode = 'phone';
+let sharePeers = [];
+let phoneOn = false;
+let offerNow = null;
+function renderShare() {
+  document.querySelectorAll('#shareMode button').forEach((b) => b.classList.toggle('active', b.dataset.v === shareMode));
+  $('sharePhone').classList.toggle('hidden', shareMode !== 'phone');
+  $('sharePeers').classList.toggle('hidden', shareMode !== 'peers');
+  api.share.discover(shareMode === 'peers' && tab === 'share' && mode === 'expanded');
+  $('peerEmpty').classList.toggle('hidden', sharePeers.length > 0);
+  const html = sharePeers.map((p) => `<div class="peer"><span class="av">${icon('pc')}</span><b>${esc(p.name)}</b><button class="pill-btn primary" data-peer="${esc(p.id)}">Enviar prateleira</button></div>`).join('');
+  if ($('peerList').dataset.html !== html) { $('peerList').innerHTML = html; $('peerList').dataset.html = html; }
+  $('peersInfo').textContent = sharePeers.length ? `${sharePeers.length} Ilha(s) na mesma rede` : 'Procurando Ilhas na mesma rede…';
+}
+$('shareMode').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) { shareMode = b.dataset.v; renderShare(); } });
+$('phoneStart').onclick = async () => {
+  $('phoneStart').disabled = true;
+  const r = await api.share.phone();
+  $('phoneStart').disabled = false;
+  if (!r.ok) { $('phoneIntroTxt').textContent = r.error || 'Não deu para ligar o compartilhamento.'; return; }
+  phoneOn = true;
+  $('phoneQr').src = r.data.qr;
+  const n = r.data.files;
+  $('phoneInfo').textContent = `Mesmo Wi-Fi do PC. ${n ? n + ' arquivo(s) da prateleira para baixar' : 'A prateleira está vazia'}; o que o celular mandar vai para Downloads\\Ilha.`;
+  $('phoneIntro').classList.add('hidden');
+  $('phoneOn').classList.remove('hidden');
+};
+function phoneOff() { phoneOn = false; $('phoneOn').classList.add('hidden'); $('phoneIntro').classList.remove('hidden'); }
+$('phoneStop').onclick = async () => { await api.share.phoneStop(); phoneOff(); };
+$('phoneInbox').onclick = () => api.share.openInbox();
+$('shareVisible').addEventListener('change', async (e) => { const r = await api.share.visible(e.target.checked); if (!r.ok) e.target.checked = false; });
+$('peerList').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-peer]');
+  if (!b) return;
+  b.disabled = true;
+  const r = await api.share.send(b.dataset.peer);
+  b.disabled = false;
+  showShareProgress(r.ok ? `Pronto: ${r.data} arquivo(s) enviado(s).` : r.error, r.ok ? 100 : 0, 3500);
+});
+let progTimer = null;
+function showShareProgress(text, pct, hideAfter) {
+  $('shareProg').classList.remove('hidden');
+  $('shareProgTxt').textContent = text;
+  $('shareProgBar').style.width = (pct || 0) + '%';
+  clearTimeout(progTimer);
+  if (hideAfter) progTimer = setTimeout(() => $('shareProg').classList.add('hidden'), hideAfter);
+}
+api.share.on('peers', (p) => { sharePeers = Array.isArray(p) ? p : []; renderShare(); });
+api.share.on('progress', (p) => showShareProgress(`${p.dir === 'in' ? 'Recebendo' : 'Enviando'} ${p.name}${p.n ? ` (${p.i} de ${p.n})` : ''} · ${p.pct}%`, p.pct));
+api.share.on('received', (f) => { showShareProgress(`Chegou: ${f.name} (está na prateleira)`, 100, 4000); bump(); });
+api.share.on('sent', (p) => showShareProgress(`Enviado para ${p.to}: ${p.name}`, 100, 3500));
+api.share.on('phoneStopped', phoneOff);
+api.share.on('offer', (o) => {
+  offerNow = o;
+  const mb = o.total >= 1048576 ? (o.total / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(o.total / 1024)) + ' KB';
+  $('offerFrom').textContent = o.from;
+  $('offerWhat').textContent = `quer te enviar ${o.files.length === 1 ? o.files[0].name : o.files.length + ' arquivos'} (${mb})`;
+  setMode('offer');
+});
+function answerOffer(ok) { if (offerNow) api.share.answer(offerNow.id, ok); offerNow = null; setMode('compact'); }
+$('offerYes').onclick = () => answerOffer(true);
+$('offerNo').onclick = () => answerOffer(false);
+
+// ---------- Notas rápidas ----------
+const NOTES_KEY = 'ilha.notas';
+$('notes').value = localStorage.getItem(NOTES_KEY) || '';
+let notesTimer = null;
+$('notes').addEventListener('pointerdown', () => { if (keyboardOwner !== $('notes')) grabKeyboard($('notes')); });
+$('notes').addEventListener('input', () => {
+  clearTimeout(notesTimer);
+  $('notesInfo').textContent = 'Salvando…';
+  notesTimer = setTimeout(() => { localStorage.setItem(NOTES_KEY, $('notes').value); $('notesInfo').textContent = 'Salva neste PC'; }, 400);
+});
+$('notes').addEventListener('blur', () => { localStorage.setItem(NOTES_KEY, $('notes').value); if (keyboardOwner === $('notes')) releaseKeyboard(); scheduleCollapse(600); });
+$('notes').addEventListener('keydown', (e) => { if (e.key === 'Escape') $('notes').blur(); });
+$('notesCopy').onclick = async () => { const r = await api.copyText($('notes').value); $('notesInfo').textContent = r && r.ok ? 'Copiada.' : 'Não deu para copiar.'; };
+
+// ---------- Sistema (processador, memória, disco, bateria) ----------
+let sysTimer = null;
+const gb = (b) => (b / 1073741824).toFixed(b >= 107374182400 ? 0 : 1).replace('.', ',') + ' GB';
+async function refreshSys() {
+  const r = await api.sysStats();
+  if (!r.ok) return;
+  const d = r.data;
+  const set = (id, pct, txt) => { $(id + 'Bar').style.width = Math.max(0, Math.min(100, pct)) + '%'; $(id).textContent = txt; };
+  set('sysCpu', d.cpu, d.cpu + '%');
+  const ramPct = Math.round((1 - d.freeMem / d.totalMem) * 100);
+  set('sysRam', ramPct, ramPct + '%');
+  $('sysRamTxt').textContent = `Memória: ${gb(d.totalMem - d.freeMem)} de ${gb(d.totalMem)}`;
+  if (d.disk) { const p = Math.round((1 - d.disk.free / d.disk.total) * 100); set('sysDisk', p, gb(d.disk.free) + ' livres'); }
+  const h = Math.floor(d.uptime / 3600);
+  const m = Math.floor((d.uptime % 3600) / 60);
+  $('sysUp').textContent = `PC ligado há ${h ? h + ' h ' : ''}${m} min`;
+  try {
+    const bat = navigator.getBattery ? await navigator.getBattery() : null;
+    const has = bat && !(bat.charging && bat.level === 1 && bat.chargingTime === 0);
+    $('sysBatRow').classList.toggle('hidden', !has);
+    if (has) set('sysBat', bat.level * 100, Math.round(bat.level * 100) + '%' + (bat.charging ? ' ⚡' : ''));
+  } catch { /* sem bateria */ }
+}
+function sysTick(on) {
+  clearInterval(sysTimer);
+  if (on) { refreshSys(); sysTimer = setInterval(refreshSys, 1500); }
+}
 $('openSettings').onclick = () => api.settings.open();
 
 // ---------- Recolher e expandir ----------
@@ -518,6 +687,7 @@ let shapeTimer = null;
 function sizeFor(m) {
   if (m === 'expanded') return EXPANDED;
   if (m === 'alert') return ALERT;
+  if (m === 'offer') return { w: 420, h: 76, r: 38 };
   return { w: compactSize.w, h: 36, r: 18 };
 }
 function setMode(m) {
@@ -527,6 +697,8 @@ function setMode(m) {
   island.dataset.mode = m;
   const grow = m !== 'compact';
   wrap.classList.toggle('opening', grow);
+  if (!grow) { sysTick(false); if (keyboardOwner) { keyboardOwner.blur(); releaseKeyboard(); } }
+  else if (m === 'expanded' && tab === 'system') sysTick(true);
   applySize();
   if (grow) {
     clearTimeout(collapseTimer);
@@ -565,9 +737,13 @@ function applyPos(p) {
 
 // Só a ilha recebe cliques; o resto da janela transparente deixa o clique passar.
 let lastHit = '';
+let awayNow = false;
+api.onAway((v) => { awayNow = !!v; wrap.classList.toggle('away', awayNow); if (awayNow && mode !== 'compact') setMode('compact'); sendHit(true); });
 function sendHit(force) {
   let rects;
-  if (drag.active) {
+  if (awayNow) {
+    rects = []; // sumiu (jogo/tela cheia): nada clicável
+  } else if (drag.active) {
     rects = [{ x: 0, y: 0, width: docW(), height: window.innerHeight }];
   } else {
     const s = sizeFor(mode);
@@ -585,6 +761,7 @@ function sendHit(force) {
 function scheduleCollapse(ms = 350) {
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => {
+    if (keyboardOwner) return; // digitando: fica aberta até terminar
     if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
   }, ms);
 }
@@ -722,6 +899,56 @@ async function animateRelease(to) {
   sendHit();
 }
 
+// ---------- Balanço de água ----------
+// Uma "mola" para cada deformação: largura, altura e inclinação. Enquanto você arrasta, a velocidade
+// puxa a ilha (estica no sentido do movimento e inclina para trás); quando para ou solta, as molas
+// voltam passando um pouco do ponto, várias vezes, cada vez menos: o balanço de um líquido.
+const jelly = {
+  x: { v: 1, vel: 0, t: 1 }, y: { v: 1, vel: 0, t: 1 }, k: { v: 0, vel: 0, t: 0 },
+  lx: 0, ly: 0, lt: 0, svx: 0, svy: 0, raf: 0, lastMove: 0
+};
+function jellyFeed(x, y) {
+  const now = performance.now();
+  if (jelly.lt) {
+    const dt = Math.max(8, now - jelly.lt);
+    const vx = (x - jelly.lx) / dt;
+    const vy = (y - jelly.ly) / dt;
+    jelly.svx = jelly.svx * 0.6 + vx * 0.4; // velocidade suavizada (px por ms)
+    jelly.svy = jelly.svy * 0.6 + vy * 0.4;
+  }
+  jelly.lx = x; jelly.ly = y; jelly.lt = now; jelly.lastMove = now;
+  const ax = Math.min(1, Math.abs(jelly.svx) / 2.2);
+  const ay = Math.min(1, Math.abs(jelly.svy) / 2.2);
+  jelly.x.t = 1 + ax * 0.16 - ay * 0.08;
+  jelly.y.t = 1 + ay * 0.18 - ax * 0.12;
+  jelly.k.t = Math.max(-14, Math.min(14, -jelly.svx * 7)); // inclina para trás de quem puxa
+  wakeJelly();
+}
+function jellyKick(dx, dy) { // um empurrão (ao soltar ou ao bater num canto)
+  jelly.k.vel += Math.max(-3, Math.min(3, -dx * 0.02));
+  jelly.x.vel += Math.min(0.05, Math.abs(dx) * 0.0003);
+  jelly.y.vel += Math.min(0.05, Math.abs(dy) * 0.0004);
+  wakeJelly();
+}
+function wakeJelly() { if (!jelly.raf) jelly.raf = requestAnimationFrame(jellyStep); }
+function jellyStep() {
+  const now = performance.now();
+  // Parou de mexer: a velocidade some e as molas voltam ao normal (balançando).
+  if (now - jelly.lastMove > 60) { jelly.svx *= 0.7; jelly.svy *= 0.7; jelly.x.t = 1; jelly.y.t = 1; jelly.k.t = 0; }
+  let moving = false;
+  for (const [s, stiff, damp] of [[jelly.x, 0.16, 0.14], [jelly.y, 0.16, 0.14], [jelly.k, 0.12, 0.1]]) {
+    const a = (s.t - s.v) * stiff - s.vel * damp;
+    s.vel += a;
+    s.v += s.vel;
+    if (Math.abs(s.vel) > 0.0004 || Math.abs(s.t - s.v) > 0.0008) moving = true;
+  }
+  island.style.setProperty('--jx', jelly.x.v.toFixed(4));
+  island.style.setProperty('--jy', jelly.y.v.toFixed(4));
+  island.style.setProperty('--jk', jelly.k.v.toFixed(3) + 'deg');
+  if (moving || drag.active) jelly.raf = requestAnimationFrame(jellyStep);
+  else { jelly.raf = 0; island.style.removeProperty('--jx'); island.style.removeProperty('--jy'); island.style.removeProperty('--jk'); }
+}
+
 // ---------- Arrastar com ímã ----------
 // Segure a ilha (fora dos botões) e arraste para qualquer lado. Na horizontal ela é atraída para a
 // esquerda, o centro ou a direita. Perto do topo, a água puxa e ela gruda; puxando para baixo,
@@ -742,11 +969,12 @@ function setStuck(on) {
 function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w / 2 })); }
 
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || mode === 'alert' || animBusy || demo.running) return;
+  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || animBusy || demo.running) return;
   if (e.target.closest('button, .bar, .file, .chip, input, .laps, .drop-empty')) return;
   const r = wrap.getBoundingClientRect();
   Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });
   drag.cx = drag.cx0;
+  jelly.lt = 0; jelly.svx = 0; jelly.svy = 0;
   island.setPointerCapture(e.pointerId);
 });
 island.addEventListener('pointermove', (e) => {
@@ -776,6 +1004,7 @@ island.addEventListener('pointermove', (e) => {
   }
   drag.cx = cx;
   wrap.style.left = cx + 'px';
+  jellyFeed(e.clientX, e.clientY);
 
   // Vertical: ímã e água perto do topo.
   const before = drag.raw;
@@ -824,7 +1053,9 @@ function endDrag(e) {
   setTimeout(() => { drag.justDropped = false; }, 50);
   // Escolhe o lugar mais perto e volta a ele com mola.
   const w = compactSize.w;
-  const hpos = anchorCenters(w).sort((a, b) => Math.abs(a.x - drag.cx) - Math.abs(b.x - drag.cx))[0].h;
+  const target = anchorCenters(w).sort((a, b) => Math.abs(a.x - drag.cx) - Math.abs(b.x - drag.cx))[0];
+  const hpos = target.h;
+  jellyKick(target.x - drag.cx, drag.raw - (drag.stuck ? 0 : drag.raw)); // indo para o lugar: balança
   const docked = drag.stuck;
   const offsetY = docked ? cfg.offsetY : Math.max(4, Math.round(drag.raw));
   wrap.classList.remove('dragging', 'grab');
@@ -890,6 +1121,76 @@ function setCompactWidth(w) {
 }
 
 let lastCompactKey = '';
+let lastTrack = '';
+
+// ---------- Cores da música ----------
+// Tira as duas cores mais marcantes da capa (ou do ícone do app) e usa no efeito da ilha.
+const paletteCache = new Map();
+function hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn;
+  const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+// Deixa a cor viva o bastante para brilhar no fundo preto.
+const glowColor = (h, s) => `hsl(${Math.round(h)} ${Math.round(Math.max(0.6, Math.min(1, s * 1.2)) * 100)}% 60%)`;
+function paletteFrom(url) {
+  if (paletteCache.has(url)) return Promise.resolve(paletteCache.get(url));
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 24;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const d = ctx.getImageData(0, 0, 24, 24).data;
+        const buckets = Array.from({ length: 18 }, () => ({ w: 0, h: 0, s: 0 }));
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 128) continue;
+          const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2]);
+          if (s < 0.22 || l < 0.12 || l > 0.92) continue; // cinzas, preto e branco não contam
+          const b = buckets[Math.floor(h / 20) % 18];
+          const w = s * (1 - Math.abs(l - 0.5));
+          b.w += w; b.h += h * w; b.s += s * w;
+        }
+        const top = buckets.map((b) => (b.w ? { w: b.w, h: b.h / b.w, s: b.s / b.w } : null)).filter(Boolean).sort((a, b) => b.w - a.w);
+        let pal = null;
+        if (top.length) {
+          const a = top[0];
+          const b = top.find((x) => Math.min(Math.abs(x.h - a.h), 360 - Math.abs(x.h - a.h)) > 35) || { h: (a.h + 40) % 360, s: a.s };
+          pal = [glowColor(a.h, a.s), glowColor(b.h, b.s)];
+        }
+        paletteCache.set(url, pal);
+        resolve(pal);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+let paletteUrl = '';
+function applyMusicColors(s) {
+  const root = document.documentElement;
+  let url = '';
+  if (cfg.artColors !== false && s) {
+    if (s.kind === 'audio') url = appIcons.get(s.st.path) || '';
+    else { const a = arts.get(s.id); url = (a && a.url) || ''; }
+  }
+  if (url === paletteUrl) return;
+  paletteUrl = url;
+  if (!url) { root.classList.remove('art-colors'); root.style.removeProperty('--accent'); root.style.removeProperty('--accent-2'); return; }
+  paletteFrom(url).then((pal) => {
+    if (paletteUrl !== url) return;
+    if (!pal) { root.classList.remove('art-colors'); root.style.removeProperty('--accent'); root.style.removeProperty('--accent-2'); return; }
+    root.classList.add('art-colors');
+    root.style.setProperty('--accent', pal[0]);
+    root.style.setProperty('--accent-2', pal[1]);
+  });
+}
 function renderCompact() {
   const s = chosen();
   const playing = isPlaying(s);
@@ -924,7 +1225,17 @@ function renderCompact() {
     key = `idle|${s && s.id}|${cfg.showSeconds}|${shelf.length}`;
   }
 
+  applyMusicColors(s);
+  // Brilho quando algo está vivo: música/som tocando, timer ou cronômetro correndo.
+  wrap.classList.toggle('active', !!(playing || tActive || swOn));
+  // Música nova: um "pulinho" de leve, como no iPhone.
+  const track = playing ? s.id + '|' + s.title : '';
+  if (track && lastTrack && track !== lastTrack && mode === 'compact') bump();
+  if (track) lastTrack = track;
+
   if (key !== lastCompactKey) {
+    // Conteúdo da pílula trocou: entra com uma animação curtinha.
+    if (lastCompactKey) { const cp = $('compact'); cp.classList.remove('swap'); void cp.offsetWidth; cp.classList.add('swap'); }
     lastCompactKey = key;
     $('cLeft').innerHTML = left;
     $('cCenter').innerHTML = center;
@@ -1088,11 +1399,17 @@ $('players').addEventListener('click', (e) => {
 let firstConfig = true;
 async function applyConfig(c) {
   cfg = { ...cfg, ...c };
+  document.documentElement.dataset.theme = cfg.theme || 'blue';
+  paletteUrl = '__'; // reavalia as cores da música (a opção pode ter mudado)
+  // Efeitos: 'inside' (luz dentro da ilha), 'both' (dentro e brilho por fora) ou 'off'.
+  const fx = cfg.fx || (cfg.glow === false ? 'off' : 'inside');
+  wrap.classList.toggle('fx-in', fx === 'inside' || fx === 'both');
+  wrap.classList.toggle('fx-out', fx === 'both');
   lastCompactKey = '';
   render();
   if (drag.active || demo.running) return; // no meio de um arrasto ou da demonstração, a posição é deles
   const next = { hpos: cfg.hpos || 'center', dock: cfg.dock || 'float', offsetY: cfg.offsetY };
-  if (firstConfig) { firstConfig = false; applyPos(next); paintDockBtn(); return; }
+  if (firstConfig) { firstConfig = false; applyPos(next); paintDockBtn(); boot(); return; }
   // Grudar/soltar pelas configurações ou pelo botão: com a animação de água.
   if (next.dock !== pos.dock) {
     if (next.dock === 'top') await animateStick(); else await animateRelease(next.offsetY);
@@ -1125,6 +1442,20 @@ function tick() {
 }
 setInterval(() => { tick(); sendHit(); }, 100);
 window.addEventListener('resize', () => sendHit(true));
+
+// Abertura: o loader aparece onde a ilha vai ficar e se transforma na pílula.
+document.body.classList.add('booting');
+function boot() {
+  const b = $('boot');
+  b.style.left = (anchorLeft(pos.hpos, compactSize.w) + compactSize.w / 2) + 'px';
+  setTimeout(() => {
+    document.body.classList.remove('booting');
+    wrap.classList.add('snapping');
+    setTimeout(() => wrap.classList.remove('snapping'), 650);
+    setTimeout(() => b.remove(), 600); // o loader para de animar de vez (não gasta nada depois)
+  }, 1500);
+}
+setTimeout(() => { if (document.body.classList.contains('booting')) boot(); }, 4000); // se as configurações demorarem
 
 applySize();
 renderTimer();

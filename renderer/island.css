@@ -94,6 +94,8 @@ i[data-icon] svg { width: 100%; height: 100%; }
 .island[data-mode="expanded"], .island[data-mode="alert"] { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 8px 14px -6px rgba(0, 0, 0, 0.45); }
 
 /* Grudada no topo: cantos de cima retos, fundidos com a borda da tela (como um notch). */
+/* Balanço de água ao arrastar: a ilha estica, inclina e treme até assentar (valores vêm do código). */
+.island { transform: scale(var(--jx, 1), var(--jy, 1)) skewX(var(--jk, 0deg)); transform-origin: 50% 0; will-change: transform; }
 .wrap.docked .island { border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.4); }
 .shoulder { position: absolute; top: 0; width: 12px; height: 12px; opacity: 0; transform: scaleY(0); transform-origin: 50% 0; pointer-events: none; transition: opacity 0.2s, transform 0.5s var(--snap); }
 .shoulder.l { left: -11.5px; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--pill) 12px); }
@@ -148,7 +150,7 @@ i[data-icon] svg { width: 100%; height: 100%; }
 
 /* ---------- Expandida ---------- */
 .expanded {
-  width: 400px;
+  width: 440px;
   height: 212px;
   padding: 12px 16px 14px;
   display: flex;
@@ -325,3 +327,207 @@ i[data-icon] svg { width: 100%; height: 100%; }
 button, .tab, .chip, .file, .bar.seekable, .players button, .ctx button, .compact { cursor: pointer; }
 button:disabled { cursor: default; }
 .drag-all { cursor: grab; }
+
+/* ---------- Temas e brilho ---------- */
+/* Cor de destaque da ilha (Configurações > Tema). O padrão é azul. */
+:root { --accent: #3b82f6; --accent-2: #22d3ee; }
+:root[data-theme="mono"] { --accent: #fafafa; --accent-2: #a3a3a3; }
+:root[data-theme="purple"] { --accent: #a855f7; --accent-2: #ec4899; }
+:root[data-theme="green"] { --accent: #22c55e; --accent-2: #a3e635; }
+:root[data-theme="orange"] { --accent: #f97316; --accent-2: #facc15; }
+:root[data-theme="pink"] { --accent: #ec4899; --accent-2: #f43f5e; }
+/* Arco-íris: as cores de destaque vão mudando sozinhas, devagar. */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #3b82f6; }
+@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #22d3ee; }
+:root[data-theme="rainbow"] { animation: rainbow-vars 14s linear infinite; }
+/* Usando as cores da capa da música: elas mandam (o arco-íris para enquanto isso). */
+:root.art-colors { animation: none !important; transition: --accent 0.8s ease, --accent-2 0.8s ease; }
+@keyframes rainbow-vars {
+  0%, 100% { --accent: #3b82f6; --accent-2: #22d3ee; }
+  20% { --accent: #a855f7; --accent-2: #ec4899; }
+  40% { --accent: #f43f5e; --accent-2: #f97316; }
+  60% { --accent: #f97316; --accent-2: #facc15; }
+  80% { --accent: #22c55e; --accent-2: #a3e635; }
+}
+
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+/* Brilho que gira em volta da ilha quando algo está ativo (música, som, timer). */
+.aura {
+  position: absolute; inset: -1.5px; z-index: -1; pointer-events: none;
+  border-radius: calc(var(--r) + 1.5px);
+  background: conic-gradient(from var(--ang), var(--accent), var(--accent-2), transparent 35%, transparent 60%, var(--accent-2), var(--accent));
+  filter: blur(7px); opacity: 0; transform: scale(0.96);
+  transition: opacity 0.5s ease, transform 0.6s var(--spring), border-radius 0.42s var(--settle);
+  animation: aura-spin 4.5s linear infinite;
+}
+.wrap.docked .aura { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* O anel antigo fica desligado: o brilho de fora agora segue o contorno exato (veja "fx-out"). */
+.aura { display: none; }
+
+/* Efeito DENTRO da ilha: uma luz suave que passeia por dentro dela. Como fica dentro, acompanha
+   qualquer formato (flutuando, grudada no topo, aberta). */
+.island::before {
+  content: ""; position: absolute; inset: -60% -30%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(38% 55% at 18% 92%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 70%),
+    radial-gradient(32% 50% at 82% 12%, color-mix(in srgb, var(--accent-2) 60%, transparent), transparent 70%),
+    radial-gradient(26% 40% at 55% 60%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%);
+  filter: blur(12px); opacity: 0; transition: opacity 0.7s ease;
+  animation: aurora 7s ease-in-out infinite alternate;
+}
+.wrap.active.fx-in .island::before { opacity: 0.5; }
+.wrap.active.fx-in .island[data-mode="expanded"]::before { opacity: 0.32; }
+
+@keyframes aurora {
+  0% { transform: translate(-14%, 8%) rotate(0deg) scale(1); }
+  50% { transform: translate(12%, -6%) rotate(10deg) scale(1.1); }
+  100% { transform: translate(-4%, -10%) rotate(-8deg) scale(0.95); }
+}
+
+.compact, .expanded, .alert { z-index: 1; }
+
+/* Brilho POR FORA (opcional): segue o contorno de verdade da ilha, inclusive as curvinhas
+   de quando ela está grudada no topo, e pulsa devagar. */
+.wrap.active.fx-out { animation: glow-out 3.2s ease-in-out infinite; }
+@keyframes glow-out {
+  0%, 100% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 70%, transparent)) drop-shadow(0 0 1px color-mix(in srgb, var(--accent-2) 80%, transparent)); }
+  50% { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent-2) 65%, transparent)) drop-shadow(0 0 1.5px color-mix(in srgb, var(--accent) 85%, transparent)); }
+}
+
+@keyframes aura-spin { to { --ang: 360deg; } }
+@keyframes rainbow { from { filter: blur(7px) hue-rotate(0deg); } to { filter: blur(7px) hue-rotate(360deg); } }
+.wrap.away { opacity: 0; transform: translateX(var(--tx)) translateY(-24px) scale(0.6); transition: opacity 0.35s ease, transform 0.4s var(--settle); pointer-events: none; }
+
+/* Cor de destaque nas partes que mostram "vida": progresso, barrinhas, medidor, timer. */
+.bar .fill, .t-bar .fill, .bar .knob { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.eq span, .meter span.on { background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
+:root[data-theme="mono"] .eq span, :root[data-theme="mono"] .meter span.on { background: var(--text); }
+.chip.active { background: var(--accent); color: #fff; }
+:root[data-theme="mono"] .chip.active { color: var(--pill); }
+.icon-btn.on { color: var(--accent); }
+
+/* ---------- Animação mais macia ---------- */
+.island[data-mode="expanded"] .x-head { animation: rise 0.42s var(--spring) 0.08s both; }
+.island[data-mode="expanded"] .pane { animation: rise 0.48s var(--spring) 0.14s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); filter: blur(4px); } }
+.compact.swap > * { animation: swapIn 0.4s var(--spring) both; }
+.compact.swap > :nth-child(2) { animation-delay: 0.04s; }
+.compact.swap > :nth-child(3) { animation-delay: 0.08s; }
+@keyframes swapIn { from { opacity: 0; transform: scale(0.85); filter: blur(4px); } }
+
+/* ---------- Abertura (AI Loader) ----------
+   From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/young-walrus-64
+   MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
+   Adaptado para a Ilha: prefixo ilha-loader, cores vindas do tema, e menor (abre e vira a pílula). */
+.ilha-loader {
+  --color-one: #7dd3fc;
+  --color-two: #1d4ed8;
+  --color-three: #7dd3fc80;
+  --color-four: #1d4ed880;
+  --color-five: #7dd3fc40;
+  --time-animation: 2s;
+  --size: 0.5;
+  position: absolute; z-index: 3;
+  top: calc(var(--top) - 22px); left: 50%;
+  width: 100px; height: 100px; margin-left: -50px;
+  border-radius: 50%;
+  transform: scale(var(--size));
+  box-shadow: 0 0 25px 0 var(--color-three), 0 20px 50px 0 var(--color-four);
+  animation: ilha-colorize calc(var(--time-animation) * 3) ease-in-out infinite;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.5s var(--settle);
+}
+:root[data-theme="mono"] .ilha-loader { --color-one: #fafafa; --color-two: #525252; --color-three: #fafafa80; --color-four: #52525280; --color-five: #fafafa40; }
+:root[data-theme="purple"] .ilha-loader { --color-one: #e9d5ff; --color-two: #7e22ce; --color-three: #e9d5ff80; --color-four: #7e22ce80; --color-five: #e9d5ff40; }
+:root[data-theme="green"] .ilha-loader { --color-one: #bbf7d0; --color-two: #15803d; --color-three: #bbf7d080; --color-four: #15803d80; --color-five: #bbf7d040; }
+:root[data-theme="orange"] .ilha-loader { --color-one: #ffbf48; --color-two: #be4a1d; --color-three: #ffbf4780; --color-four: #bf4a1d80; --color-five: #ffbf4740; }
+:root[data-theme="pink"] .ilha-loader { --color-one: #fbcfe8; --color-two: #be185d; --color-three: #fbcfe880; --color-four: #be185d80; --color-five: #fbcfe840; }
+:root[data-theme="rainbow"] .ilha-loader { animation-name: ilha-rainbow; }
+body.booting .ilha-loader { opacity: 1; }
+body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
+.ilha-loader::before {
+  content: ""; position: absolute; top: 0; left: 0; width: 100px; height: 100px; border-radius: 50%;
+  border-top: solid 1px var(--color-one); border-bottom: solid 1px var(--color-two);
+  background: linear-gradient(180deg, var(--color-five), var(--color-four));
+  box-shadow: inset 0 10px 10px 0 var(--color-three), inset 0 -10px 10px 0 var(--color-four);
+}
+.ilha-loader .ilha-loader-box {
+  width: 100px; height: 100px;
+  background: linear-gradient(180deg, var(--color-one) 30%, var(--color-two) 70%);
+  mask: url(#ilhaLoaderClip); -webkit-mask: url(#ilhaLoaderClip);
+}
+.loader-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.loader-defs #ilhaLoaderClip { filter: contrast(15); animation: ilha-roundness calc(var(--time-animation) / 2) linear infinite; }
+.loader-defs #ilhaLoaderClip polygon { filter: blur(7px); }
+.loader-defs #ilhaLoaderClip polygon:nth-child(1) { transform-origin: 75% 25%; transform: rotate(90deg); }
+.loader-defs #ilhaLoaderClip polygon:nth-child(2) { transform-origin: 50% 50%; animation: ilha-rotation var(--time-animation) linear infinite reverse; }
+.loader-defs #ilhaLoaderClip polygon:nth-child(3) { transform-origin: 50% 60%; animation: ilha-rotation var(--time-animation) linear infinite; animation-delay: calc(var(--time-animation) / -3); }
+.loader-defs #ilhaLoaderClip polygon:nth-child(4) { transform-origin: 40% 40%; animation: ilha-rotation var(--time-animation) linear infinite reverse; }
+.loader-defs #ilhaLoaderClip polygon:nth-child(5) { transform-origin: 40% 40%; animation: ilha-rotation var(--time-animation) linear infinite reverse; animation-delay: calc(var(--time-animation) / -2); }
+.loader-defs #ilhaLoaderClip polygon:nth-child(6) { transform-origin: 60% 40%; animation: ilha-rotation var(--time-animation) linear infinite; }
+.loader-defs #ilhaLoaderClip polygon:nth-child(7) { transform-origin: 60% 40%; animation: ilha-rotation var(--time-animation) linear infinite; animation-delay: calc(var(--time-animation) / -1.5); }
+@keyframes ilha-rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+@keyframes ilha-roundness { 0% { filter: contrast(15); } 20% { filter: contrast(3); } 40% { filter: contrast(3); } 60% { filter: contrast(15); } 100% { filter: contrast(15); } }
+@keyframes ilha-colorize { 0% { filter: hue-rotate(0deg); } 20% { filter: hue-rotate(-30deg); } 40% { filter: hue-rotate(-60deg); } 60% { filter: hue-rotate(-90deg); } 80% { filter: hue-rotate(-45deg); } 100% { filter: hue-rotate(0deg); } }
+@keyframes ilha-rainbow { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+/* Versão pequena do loader para esperas dentro do cartão (envio de arquivos). */
+.ilha-loader.inline { position: relative; top: auto; left: auto; margin: -36px; --size: 0.28; opacity: 1; z-index: 0; }
+
+/* ---------- Timer digitado ---------- */
+.big-time.editable { cursor: text; border-radius: 12px; transition: background 0.15s; }
+.big-time.editable:hover { background: rgba(255, 255, 255, 0.05); }
+.time-input { width: 220px; align-self: center; background: rgba(255, 255, 255, 0.06); border: 0; outline: 0; color: var(--text); font-family: var(--font); border-radius: 12px; padding: 2px 8px; box-shadow: 0 0 0 1.5px var(--accent) inset; caret-color: var(--accent); }
+.time-input::placeholder { color: var(--faint); }
+
+/* ---------- Notas ---------- */
+.notes { flex: 1; resize: none; border: 0; outline: 0; border-radius: 12px; padding: 10px 12px; background: rgba(255, 255, 255, 0.05); color: var(--text); font: 13px/1.45 var(--font); }
+.notes:focus { box-shadow: 0 0 0 1.5px var(--accent) inset; }
+.notes::placeholder { color: var(--faint); }
+.notes::-webkit-scrollbar { width: 0; }
+
+/* ---------- Sistema ---------- */
+.sys { display: flex; flex-direction: column; gap: 9px; padding-top: 4px; }
+.sys-row { display: grid; grid-template-columns: 18px 86px 1fr 96px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--soft); }
+.sys-row i[data-icon] { width: 16px; height: 16px; color: var(--text); }
+.sys-row b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.sys-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.sys-bar .fill { height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.6s var(--settle); }
+
+/* ---------- Enviar pelo Wi-Fi ---------- */
+.island:not([data-mode="offer"]) .alert.offer { opacity: 0; filter: blur(6px); transform: translateX(-50%) scale(0.9); pointer-events: none; transition-duration: 0.1s, 0.15s, 0.3s; }
+.island[data-mode="offer"] .alert.offer { opacity: 1; filter: none; transform: translateX(-50%); pointer-events: auto; transition-delay: 0.1s; }
+.island[data-mode="offer"] .alert:not(.offer) { opacity: 0; pointer-events: none; }
+.alert.offer { width: 420px; }
+.alert.offer .al-icon { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #fff; }
+.share-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.share-note { font-size: 11px; color: var(--faint); }
+.seg-mini { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.seg-mini button { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--soft); }
+.seg-mini button i[data-icon] { width: 14px; height: 14px; }
+.seg-mini button.active { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+.share-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.share-intro { display: flex; align-items: center; gap: 14px; height: 100%; }
+.share-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.share-txt strong { font-size: 14px; font-weight: 600; }
+.share-txt span { font-size: 12px; color: var(--soft); }
+.share-qr { display: flex; gap: 14px; align-items: center; height: 100%; }
+.share-qr img { width: 112px; height: 112px; border-radius: 12px; background: #fff; padding: 4px; flex: none; }
+.row-btns.left { justify-content: flex-start; margin-top: 8px; }
+.row-btns.left .pill-btn { height: 28px; padding: 0 12px; font-size: 12px; }
+.peers-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--soft); margin-bottom: 8px; }
+.mini-switch { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 500; cursor: pointer; }
+.mini-switch input { display: none; }
+.mini-switch .track { position: relative; width: 28px; height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.18); transition: background 0.2s; }
+.mini-switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform 0.2s var(--spring); }
+.mini-switch input:checked + .track { background: var(--accent); }
+.mini-switch input:checked + .track::after { transform: translateX(12px); }
+.peer-list { display: flex; flex-direction: column; gap: 4px; overflow: hidden auto; }
+.peer { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.peer .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #fff; }
+.peer .av i[data-icon] { width: 15px; height: 15px; }
+.peer b { flex: 1; font-weight: 500; font-size: 13px; }
+.peer .pill-btn { height: 26px; font-size: 12px; padding: 0 12px; }
+.peer-empty { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--soft); padding: 0 6px; flex: 1; }
+.peer-empty b { color: var(--text); font-weight: 600; }
+.share-progress { margin-top: 6px; font-size: 11.5px; color: var(--soft); }
+.share-progress .t-bar { margin: 4px 0 0; }

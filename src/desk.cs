@@ -1,0 +1,87 @@
+// Convivência com os outros apps:
+//  - Fullscreen(): diz se o app da frente está em tela cheia (jogo, vídeo em tela cheia, apresentação).
+//  - SetBar()/RemoveBar(): reserva uma faixa no topo da tela (como a barra de tarefas faz embaixo),
+//    para as janelas maximizadas começarem abaixo da ilha em vez de ficarem por baixo dela.
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace IlhaDesk {
+  public static class Desk {
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct APPBARDATA {
+      public int cbSize; public IntPtr hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public IntPtr lParam;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)] struct MONITORINFO {
+      public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags;
+    }
+
+    [DllImport("shell32.dll")] static extern uint SHAppBarMessage(uint msg, ref APPBARDATA data);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+
+    const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3, ABE_TOP = 1;
+    static IntPtr bar = IntPtr.Zero;
+    static bool dpi = false;
+    static void Dpi() { if (!dpi) { try { SetProcessDPIAware(); } catch { } dpi = true; } }
+
+    // O app da frente ocupa o monitor inteiro? (Área de trabalho e barra de tarefas não contam.)
+    public static bool Fullscreen(long ownHwnd) {
+      Dpi();
+      try {
+        int st;
+        if (SHQueryUserNotificationState(out st) == 0 && (st == 3 || st == 4)) return true; // jogo D3D em tela cheia / apresentação
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg.ToInt64() == ownHwnd || !IsWindowVisible(fg)) return false;
+        var cls = new StringBuilder(128);
+        GetClassName(fg, cls, 128);
+        string c = cls.ToString();
+        if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return false;
+        RECT r;
+        if (!GetWindowRect(fg, out r)) return false;
+        IntPtr mon = MonitorFromWindow(fg, 2 /* MONITOR_DEFAULTTONEAREST */);
+        var mi = new MONITORINFO(); mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (!GetMonitorInfo(mon, ref mi)) return false;
+        // Só vale para o monitor principal (onde a ilha fica).
+        if ((mi.dwFlags & 1) == 0) return false;
+        return r.Left <= mi.rcMonitor.Left && r.Top <= mi.rcMonitor.Top && r.Right >= mi.rcMonitor.Right && r.Bottom >= mi.rcMonitor.Bottom;
+      } catch { return false; }
+    }
+
+    // Reserva a faixa do topo (altura em pixels de tela) na largura toda do monitor principal.
+    public static bool SetBar(long hwnd, int height, int left, int right) {
+      Dpi();
+      var d = new APPBARDATA();
+      d.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+      d.hWnd = new IntPtr(hwnd);
+      if (bar == IntPtr.Zero || bar != d.hWnd) {
+        if (bar != IntPtr.Zero) RemoveBar();
+        d.uCallbackMessage = RegisterWindowMessage("IlhaAppBar");
+        if (SHAppBarMessage(ABM_NEW, ref d) == 0) return false;
+        bar = d.hWnd;
+      }
+      d.uEdge = ABE_TOP;
+      d.rc.Left = left; d.rc.Right = right; d.rc.Top = 0; d.rc.Bottom = height;
+      SHAppBarMessage(ABM_QUERYPOS, ref d);
+      d.rc.Bottom = d.rc.Top + height;
+      SHAppBarMessage(ABM_SETPOS, ref d);
+      return true;
+    }
+
+    public static void RemoveBar() {
+      if (bar == IntPtr.Zero) return;
+      var d = new APPBARDATA();
+      d.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+      d.hWnd = bar;
+      SHAppBarMessage(ABM_REMOVE, ref d);
+      bar = IntPtr.Zero;
+    }
+  }
+}

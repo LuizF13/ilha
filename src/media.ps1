@@ -3,6 +3,9 @@
 # como uma linha JSON por mudança. Recebe comandos, um por linha, pela entrada padrão:
 #   play <id> | pause <id> | toggle <id> | next <id> | prev <id> | seek <id> <segundos>
 #   mute <pid,pid,...> 1|0   (silencia ou reativa só aquele app)
+#   bar <hwnd> <altura> <esq> <dir> | bar off   (reserva ou libera a faixa do topo da tela)
+#   own <hwnd>   (a janela da própria ilha, para não contar como "app em tela cheia")
+# Avisa também quando o app da frente entra ou sai de tela cheia (jogo, vídeo): {"type":"fs"}.
 # <id> é o SourceAppUserModelId da sessão (ex.: Spotify.exe, chrome, MSEdge).
 # Também manda, ~9 vezes por segundo, quais apps estão emitindo som e o nível (sessões de áudio).
 $ErrorActionPreference = 'Stop'
@@ -141,9 +144,45 @@ function Poll-Audio {
   $out.WriteLine('{"type":"audio","data":' + $json + '}'); $out.Flush()
 }
 
+# ---------- Convivência com os outros apps (tela cheia e faixa reservada no topo) ----------
+$deskOk = $false
+try {
+  Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'desk.cs')))
+  $deskOk = $true
+} catch {}
+$ownHwnd = [int64]0
+$lastFs = $null
+$lastFsAt = [DateTime]::MinValue
+function Poll-Fullscreen {
+  if (-not $deskOk) { return }
+  $now = [DateTime]::UtcNow
+  if (($now - $script:lastFsAt).TotalMilliseconds -lt 400) { return }
+  $script:lastFsAt = $now
+  $fs = $false
+  try { $fs = [IlhaDesk.Desk]::Fullscreen($script:ownHwnd) } catch {}
+  if ($fs -ne $script:lastFs) {
+    $script:lastFs = $fs
+    $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + '}'); $out.Flush()
+  }
+}
+function Close-Bridge {
+  if ($deskOk) { try { [IlhaDesk.Desk]::RemoveBar() } catch {} }
+  exit 0
+}
+
 function Run-Command([string]$line) {
-  $parts = $line.Trim() -split ' ', 3
+  $parts = $line.Trim() -split ' '
   if ($parts.Count -lt 2) { return }
+  if ($parts[0] -eq 'own') { if ($parts[1] -match '^[0-9]+$') { $script:ownHwnd = [int64]$parts[1] }; return }
+  if ($parts[0] -eq 'bar') {
+    if (-not $deskOk) { return }
+    if ($parts[1] -eq 'off') { try { [IlhaDesk.Desk]::RemoveBar() } catch {}; return }
+    if ($parts.Count -ge 5 -and ($parts[1..4] -join ' ') -match '^[0-9]+ [0-9]+ -?[0-9]+ -?[0-9]+$') {
+      try { $null = [IlhaDesk.Desk]::SetBar([int64]$parts[1], [int]$parts[2], [int]$parts[3], [int]$parts[4]) } catch {}
+    }
+    return
+  }
+  $parts = $line.Trim() -split ' ', 3
   if ($parts[0] -eq 'mute') {
     if (-not $audioOk) { return }
     $pids = @($parts[1] -split ',' | Where-Object { $_ -match '^[0-9]+$' } | ForEach-Object { [uint32]$_ })
@@ -199,9 +238,10 @@ while ($true) {
     $left = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
     if ($left -le 0) { break }
     Poll-Audio
+    Poll-Fullscreen
     if ($readTask.Wait([math]::Min($left, 110))) {
       $n = $readTask.Result
-      if ($n -le 0) { exit 0 }   # o app fechou: a ponte fecha junto
+      if ($n -le 0) { Close-Bridge }   # o app fechou: a ponte fecha junto (e libera a faixa do topo)
       $pending += [Text.Encoding]::UTF8.GetString($buf, 0, $n)
       $readTask = $stdin.ReadAsync($buf, 0, $buf.Length)
       $ran = $false

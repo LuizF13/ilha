@@ -233,14 +233,14 @@ while ($true) {
   }
 
   # Espera até 350 ms por um comando; se chegar, executa e relê o estado na hora.
-  # Enquanto espera, lê o nível de som dos apps a cada ~110 ms.
+  # Enquanto espera, lê o nível de som dos apps a cada ~170 ms (leve e ainda imperceptível).
   $deadline = [DateTime]::UtcNow.AddMilliseconds(350)
   while ($true) {
     $left = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
     if ($left -le 0) { break }
     Poll-Audio
     Poll-Fullscreen
-    if ($readTask.Wait([math]::Min($left, 110))) {
+    if ($readTask.Wait([math]::Min($left, 170))) {
       $n = $readTask.Result
       if ($n -le 0) { Close-Bridge }   # o app fechou: a ponte fecha junto (e libera a faixa do topo)
       $pending += [Text.Encoding]::UTF8.GetString($buf, 0, $n)

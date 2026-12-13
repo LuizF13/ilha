@@ -210,7 +210,9 @@ function setMarquee(el, text) {
   if (el.clientWidth > 0 && w > el.clientWidth + 1) {
     inner.innerHTML = `<span>${esc(text)}</span><span>${esc(text)}</span>`;
     el.classList.add('scroll');
-    inner.style.animationDuration = Math.max(6, (w + 36) / 28) + 's';
+    const dur = Math.max(6, (w + 36) / 28);
+    inner.style.animationDuration = dur + 's';
+    inner.style.animationTimingFunction = `steps(${Math.round(dur * 30)}, jump-none)`; // ~30 quadros por segundo basta
   }
 }
 
@@ -1475,7 +1477,12 @@ const meterBars = [];
   for (let i = 0; i < 40; i++) { const b = document.createElement('span'); m.appendChild(b); meterBars.push(b); }
 })();
 // Barrinhas: na pílula seguem o nível real; no cartão, um medidor de nível.
+// Leve: no máximo ~6 atualizações por segundo das barrinhas (cada uma redesenha a ilha).
+let metersAt = 0;
 function updateMeters() {
+  const nowM = performance.now();
+  if (nowM - metersAt < 160) return;
+  metersAt = nowM;
   const s = chosen();
   const lvl = levelFor(s);
   const eq = document.getElementById('cEq');

@@ -26,6 +26,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 app.setAppUserModelId('app.leve.ilha');
+// Leve: o Electron deixa uma "página reserva" pronta à toa (~100 MB). A Ilha não precisa.
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
 // Notificações do Windows só no app instalado (que tem o atalho "Ilha" com ícone no menu Iniciar).
 // No modo de teste o Windows criaria um atalho "Electron" no menu Iniciar para mostrá-las.
 

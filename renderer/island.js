@@ -595,13 +595,18 @@ $('phoneStart').onclick = async () => {
   if (!r.ok) { $('phoneIntroTxt').textContent = r.error || 'Não deu para ligar o compartilhamento.'; return; }
   phoneOn = true;
   $('phoneQr').src = r.data.qr;
+  $('qrBigImg').src = r.data.qr;
+  $('qrBigUrl').textContent = r.data.url.replace(/^http:\/\//, '');
   const n = r.data.files;
-  $('phoneInfo').textContent = `Mesmo Wi-Fi do PC. ${n ? n + ' arquivo(s) da prateleira para baixar' : 'A prateleira está vazia'}; o que o celular mandar vai para Downloads\\Ilha.`;
+  $('phoneInfo').textContent = `${n ? n + ' arquivo(s) para baixar' : 'Prateleira vazia'} · o que chegar vai para Downloads\\Ilha. Clique no QR para ampliar.`;
   $('phoneIntro').classList.add('hidden');
   $('phoneOn').classList.remove('hidden');
 };
 function phoneOff() { phoneOn = false; $('phoneOn').classList.add('hidden'); $('phoneIntro').classList.remove('hidden'); }
 $('phoneStop').onclick = async () => { await api.share.phoneStop(); phoneOff(); };
+// QR ampliado: a ilha cresce e mostra o código grande, para o celular ler de longe.
+$('phoneQr').addEventListener('click', () => { setMode('qr'); });
+$('qrBig').addEventListener('click', () => { setMode('expanded'); setTab('share'); });
 $('phoneInbox').onclick = () => api.share.openInbox();
 $('shareVisible').addEventListener('change', async (e) => { const r = await api.share.visible(e.target.checked); if (!r.ok) e.target.checked = false; });
 $('peerList').addEventListener('click', async (e) => {
@@ -614,11 +619,16 @@ $('peerList').addEventListener('click', async (e) => {
 });
 let progTimer = null;
 function showShareProgress(text, pct, hideAfter) {
+  // O progresso fica dentro da área que está aparecendo (ao lado do QR ou embaixo da lista), sem cobrir nada.
+  const home = shareMode === 'phone' ? (phoneOn ? $('phoneTxt') : $('phoneIntro').querySelector('.share-txt')) : $('sharePeers');
+  if ($('shareProg').parentElement !== home) home.appendChild($('shareProg'));
+  if (mode === 'qr') setMode('expanded');
+  $('phoneTxt').classList.add('busy'); // durante o envio, o progresso fica no lugar do texto
   $('shareProg').classList.remove('hidden');
   $('shareProgTxt').textContent = text;
   $('shareProgBar').style.width = (pct || 0) + '%';
   clearTimeout(progTimer);
-  if (hideAfter) progTimer = setTimeout(() => $('shareProg').classList.add('hidden'), hideAfter);
+  if (hideAfter) progTimer = setTimeout(() => { $('shareProg').classList.add('hidden'); $('phoneTxt').classList.remove('busy'); }, hideAfter);
 }
 api.share.on('peers', (p) => { sharePeers = Array.isArray(p) ? p : []; renderShare(); });
 api.share.on('progress', (p) => showShareProgress(`${p.dir === 'in' ? 'Recebendo' : 'Enviando'} ${p.name}${p.n ? ` (${p.i} de ${p.n})` : ''} · ${p.pct}%`, p.pct));
@@ -688,6 +698,7 @@ function sizeFor(m) {
   if (m === 'expanded') return EXPANDED;
   if (m === 'alert') return ALERT;
   if (m === 'offer') return { w: 420, h: 76, r: 38 };
+  if (m === 'qr') return { w: 340, h: 388, r: 40 };
   return { w: compactSize.w, h: 36, r: 18 };
 }
 function setMode(m) {
@@ -762,7 +773,7 @@ function scheduleCollapse(ms = 350) {
   clearTimeout(collapseTimer);
   collapseTimer = setTimeout(() => {
     if (keyboardOwner) return; // digitando: fica aberta até terminar
-    if (mode === 'expanded' && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
+    if ((mode === 'expanded' || mode === 'qr') && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
   }, ms);
 }
 function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
@@ -969,7 +980,7 @@ function setStuck(on) {
 function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w / 2 })); }
 
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || animBusy || demo.running) return;
+  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || mode === 'qr' || animBusy || demo.running) return;
   if (e.target.closest('button, .bar, .file, .chip, input, .laps, .drop-empty')) return;
   const r = wrap.getBoundingClientRect();
   Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });

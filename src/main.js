@@ -9,7 +9,7 @@ const share = require('./share');
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
 // a ilha cresce e anda por dentro dela. Fora da ilha, o clique atravessa para o que está atrás.
-const BASE_H = 340; // até 100 pontos de distância do topo + o cartão aberto
+const BASE_H = 480; // até 100 pontos de distância do topo + o QR code ampliado
 
 let island = null;
 let settingsWin = null;

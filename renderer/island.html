@@ -156,8 +156,8 @@
             <button class="pill-btn primary" id="phoneStart"><i data-icon="qr"></i>Mostrar QR</button>
           </div>
           <div class="share-qr hidden" id="phoneOn">
-            <img id="phoneQr" alt="QR code para abrir no celular">
-            <div class="share-txt">
+            <button class="qr-btn" title="Clique para ampliar"><img id="phoneQr" alt="QR code para abrir no celular"><span class="qr-zoom">Ampliar</span></button>
+            <div class="share-txt" id="phoneTxt">
               <strong>Aponte a câmera do celular</strong>
               <span id="phoneInfo"></span>
               <div class="row-btns left"><button class="pill-btn" id="phoneInbox"><i data-icon="folder"></i>Recebidos</button><button class="pill-btn" id="phoneStop">Parar</button></div>
@@ -217,6 +217,14 @@
         </div>
         <div class="drop-hint" id="dropHint"><i data-icon="download"></i> Solte para guardar na prateleira</div>
       </section>
+    </div>
+
+    <!-- QR code ampliado -->
+    <div class="alert qrbig" id="qrBig" title="Clique para voltar">
+      <img id="qrBigImg" alt="QR code ampliado">
+      <strong>Aponte a câmera do celular</strong>
+      <span id="qrBigUrl"></span>
+      <span class="qr-hint">Mesmo Wi-Fi do PC · clique para voltar</span>
     </div>
 
     <!-- Outra Ilha quer enviar arquivos -->

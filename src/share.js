@@ -17,7 +17,6 @@ const QRCode = require('qrcode');
 const bus = new EventEmitter();
 const PORT = 48734;           // tenta sempre a mesma porta (se estiver ocupada, usa outra)
 const DISCOVERY_PORT = 48733; // anúncios "tem uma Ilha aqui" na rede local
-const MAX_FILE = 8 * 1024 ** 3;
 const myId = crypto.randomBytes(6).toString('hex');
 
 let server = null;
@@ -83,7 +82,6 @@ function readJson(req, limit = 64 * 1024) {
 function receiveFile(req, res, onDone) {
   const name = safeName(decodeURIComponent(String(req.headers['x-file-name'] || 'arquivo')));
   const size = Number(req.headers['content-length'] || 0);
-  if (size > MAX_FILE) return json(res, 413, { ok: false, error: 'Arquivo grande demais (máximo 8 GB).' });
   fs.mkdirSync(inboxDir(), { recursive: true });
   const dest = uniquePath(inboxDir(), name);
   const tmp = dest + '.parcial';
@@ -91,8 +89,7 @@ function receiveFile(req, res, onDone) {
   let got = 0;
   req.on('data', (c) => {
     got += c.length;
-    if (got > MAX_FILE) { req.destroy(); out.destroy(); fs.rm(tmp, () => {}); }
-    else if (size) bus.emit('progress', { dir: 'in', name, pct: Math.round((got / size) * 100) });
+    if (size) bus.emit('progress', { dir: 'in', name, pct: Math.round((got / size) * 100) }); // sem limite de tamanho
   });
   req.pipe(out);
   out.on('finish', () => {
@@ -221,7 +218,8 @@ async function startPhone() {
   const ip = (lanAddresses()[0] || {}).address;
   if (!ip) throw new Error('Este PC não está conectado a uma rede Wi-Fi ou cabo.');
   const url = `http://${ip}:${port}/p/${phoneToken}`;
-  const qr = await QRCode.toDataURL(url, { margin: 1, width: 220, color: { dark: '#0a0a0a', light: '#ffffff' } });
+  // QR grande e nítido, com margem branca: o celular lê de mais longe (dá para ampliar na ilha).
+  const qr = await QRCode.toDataURL(url, { margin: 2, width: 640, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
   return { url, qr, files: getFiles().length, inbox: inboxDir() };
 }
 function stopPhone() {

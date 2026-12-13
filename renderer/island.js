@@ -910,6 +910,44 @@ async function animateRelease(to) {
   sendHit();
 }
 
+// ---------- Contorno que segue o formato ----------
+// Desenha o contorno com o tamanho e o arredondado de agora (acompanha as animações de abrir e fechar).
+const contour = { raf: 0, until: 0, key: '' };
+function contourPath() {
+  const w = wrap.offsetWidth;
+  const h = wrap.offsetHeight;
+  if (!w || !h) return '';
+  const cs = getComputedStyle(island);
+  const docked = wrap.classList.contains('docked');
+  const r = Math.min(parseFloat(cs.borderBottomLeftRadius) || 18, h / 2, w / 2);
+  const o = 12; // o SVG começa 12 px à esquerda da ilha (espaço dos ombros)
+  const L = o + 0.4, R = o + w - 0.4, B = h - 0.4;
+  if (docked) {
+    const S = 12; // raio das curvinhas dos ombros
+    return `M ${o - S} 0 A ${S} ${S} 0 0 1 ${L} ${S} L ${L} ${B - r} A ${r} ${r} 0 0 0 ${L + r} ${B} L ${R - r} ${B} A ${r} ${r} 0 0 0 ${R} ${B - r} L ${R} ${S} A ${S} ${S} 0 0 1 ${o + w + S} 0`;
+  }
+  const T = 0.4;
+  const rt = Math.min(parseFloat(cs.borderTopLeftRadius) || r, h / 2, w / 2);
+  return `M ${L + rt} ${T} L ${R - rt} ${T} A ${rt} ${rt} 0 0 1 ${R} ${T + rt} L ${R} ${B - r} A ${r} ${r} 0 0 1 ${R - r} ${B} L ${L + r} ${B} A ${r} ${r} 0 0 1 ${L} ${B - r} L ${L} ${T + rt} A ${rt} ${rt} 0 0 1 ${L + rt} ${T} Z`;
+}
+function drawContour() {
+  const d = contourPath();
+  if (d !== contour.key) {
+    contour.key = d;
+    $('contourLine').setAttribute('d', d);
+    $('contourFrost').setAttribute('d', d);
+  }
+  if (performance.now() < contour.until) contour.raf = requestAnimationFrame(drawContour);
+  else contour.raf = 0;
+}
+// Acorda o desenho por um tempo (enquanto a ilha muda de tamanho ou de formato).
+function wakeContour(ms = 900) {
+  contour.until = Math.max(contour.until, performance.now() + ms);
+  if (!contour.raf) contour.raf = requestAnimationFrame(drawContour);
+}
+new ResizeObserver(() => wakeContour(200)).observe(wrap);
+new MutationObserver(() => wakeContour(900)).observe(wrap, { attributes: true, attributeFilter: ['class', 'style'] });
+
 // ---------- Balanço de água ----------
 // Uma "mola" para cada deformação: largura, altura e inclinação. Enquanto você arrasta, a velocidade
 // puxa a ilha (estica no sentido do movimento e inclina para trás); quando para ou solta, as molas

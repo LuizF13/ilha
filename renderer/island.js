@@ -1461,10 +1461,11 @@ function renderAudioPane(s) {
   setMarquee($('aName'), st.name);
   $('aState').textContent = st.muted ? 'Silenciado pela Ilha' : s.status === 4 ? 'Fazendo som agora' : 'Em silêncio';
   $('aState').classList.toggle('live', !st.muted && s.status === 4);
-  const want = st.muted ? 'on' : 'off';
+  // Refaz o texto quando muda o estado OU o app (trocar de Discord para outro app no botão Apps).
+  const want = (st.muted ? 'on' : 'off') + '|' + s.id;
   if ($('aMute').dataset.state !== want) {
     $('aMute').dataset.state = want;
-    $('aMute').innerHTML = st.muted ? `${icon('volume')} Ativar o som` : `${icon('mute')} Silenciar ${esc(window.playerInfo('app:' + st.procName).brand ? window.playerInfo('app:' + st.procName).name : 'este app')}`;
+    $('aMute').innerHTML = st.muted ? `${icon('volume')} Ativar o som` : `${icon('mute')} Silenciar ${esc(st.name || 'este app')}`;
   }
   updateMeters();
 }

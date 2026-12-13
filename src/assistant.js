@@ -9,7 +9,7 @@ const path = require('path');
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const VOICES = ['Zephyr', 'Puck', 'Kore', 'Aoede', 'Leda', 'Charon', 'Fenrir', 'Orus'];
-const DEFAULTS = { enabled: false, name: 'Pipo', voice: 'Zephyr', key: '' };
+const DEFAULTS = { enabled: false, name: 'Pipo', voice: 'Zephyr', key: '', wake: false, volume: 70 };
 const FAKE = !!process.env.ILHA_FAKE_AI; // testes: respostas prontas, sem internet e sem som
 
 const file = () => path.join(app.getPath('userData'), 'assistente.json');
@@ -27,13 +27,15 @@ function getKey() {
 }
 function settings() {
   const c = load();
-  return { enabled: !!c.enabled, name: c.name, voice: c.voice, voices: VOICES, hasKey: !!getKey() || FAKE, fake: FAKE };
+  return { enabled: !!c.enabled, name: c.name, voice: c.voice, voices: VOICES, hasKey: !!getKey() || FAKE, fake: FAKE, wake: !!c.wake, volume: Number.isFinite(c.volume) ? c.volume : 70 };
 }
 function setSettings(patch) {
   load();
   if ('enabled' in patch) cfg.enabled = !!patch.enabled;
   if (typeof patch.name === 'string') cfg.name = patch.name.trim().slice(0, 24) || DEFAULTS.name;
   if (VOICES.includes(patch.voice)) cfg.voice = patch.voice;
+  if ('wake' in patch) cfg.wake = !!patch.wake;
+  if ('volume' in patch) cfg.volume = Math.max(5, Math.min(100, Math.round(Number(patch.volume) || 70)));
   save();
   return settings();
 }
@@ -103,6 +105,7 @@ function systemText(name) {
 Agora é ${now}.
 Você recebe o áudio do que a pessoa falou. Comece SEMPRE sua resposta escrevendo entre colchetes o que a pessoa disse, por exemplo: [toca a próxima música] e depois a sua resposta.
 Quando a pessoa pedir algo que suas funções fazem (música, timer, anotar, abrir programa ou site), chame a função e diga numa frase curta o que fez.
+O áudio pode começar com o seu nome (${name}) — isso só é a pessoa te chamando; responda ao resto.
 Se não entender o áudio, peça para repetir. Não invente que fez coisas que suas funções não fazem.`;
 }
 
@@ -148,7 +151,7 @@ async function speak(text, voice) {
   const m = await pickModels(key);
   if (!m.tts) return null;
   const j = await call(key, m.tts, {
-    contents: [{ parts: [{ text: `Fale em português do Brasil, com tom simpático e natural: ${text}` }] }],
+    contents: [{ parts: [{ text: `Leia em português do Brasil, com voz calma, suave e acolhedora, em volume moderado e ritmo natural (sem pressa, sem gritar): ${text}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.includes(voice) ? voice : load().voice } } } }
   });
   const part = ((((j.candidates || [])[0] || {}).content || {}).parts || []).find((p) => p.inlineData && p.inlineData.data);

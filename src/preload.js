@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('ilha', {
     ask: (wav) => invoke('assistant:ask', wav),
     speak: (text, voice) => invoke('assistant:speak', text, voice),
     tryNow: () => ipcRenderer.send('assistant:try'),
+    busy: (on) => ipcRenderer.send('assistant:busy', !!on),
     keyPage: () => invoke('assistant:keyPage'),
     openSite: (url) => invoke('assistant:openSite', url),
     openApp: (name) => invoke('assistant:openApp', name),

@@ -167,6 +167,16 @@ function Poll-Fullscreen {
     $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + '}'); $out.Flush()
   }
 }
+# Chamar pelo nome (wake.cs): só é carregado quando a pessoa liga essa opção.
+$wakeOk = $false
+$wakeOn = $false
+function Poll-Wake {
+  if (-not $script:wakeOn) { return }
+  try {
+    $w = [IlhaWake.Wake]::Take()
+    if ($w) { $out.WriteLine('{"type":"wake","data":"' + ($w -replace '"', '') + '"}'); $out.Flush() }
+  } catch {}
+}
 function Close-Bridge {
   if ($deskOk) { try { [IlhaDesk.Desk]::RemoveBar() } catch {} }
   exit 0
@@ -182,6 +192,24 @@ function Run-Command([string]$line) {
     if ($parts[1] -eq 'off') { try { [IlhaDesk.Desk]::RemoveBar() } catch {}; return }
     if ($parts.Count -ge 5 -and ($parts[1..4] -join ' ') -match '^[0-9]+ [0-9]+ -?[0-9]+ -?[0-9]+$') {
       try { $null = [IlhaDesk.Desk]::SetBar([int64]$parts[1], [int]$parts[2], [int]$parts[3], [int]$parts[4]) } catch {}
+    }
+    return
+  }
+  if ($parts[0] -eq 'wake') {
+    if ($parts[1] -eq 'off') { $script:wakeOn = $false; if ($script:wakeOk) { try { [IlhaWake.Wake]::Stop() } catch {} }; return }
+    if ($parts[1] -eq 'on' -and $parts.Count -ge 4) {
+      if (-not $script:wakeOk) {
+        try {
+          Add-Type -AssemblyName System.Speech
+          Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'wake.cs'))) -ReferencedAssemblies System.Speech
+          $script:wakeOk = $true
+        } catch { $out.WriteLine('{"type":"wakeStatus","data":"error"}'); $out.Flush(); return }
+      }
+      $words = [Uri]::UnescapeDataString($parts[2]); $distract = [Uri]::UnescapeDataString($parts[3])
+      $r = 'error'
+      try { $r = [IlhaWake.Wake]::Start($words, $distract, 0.75) } catch {}
+      $script:wakeOn = ($r -ne 'none' -and -not $r.StartsWith('error'))
+      $out.WriteLine('{"type":"wakeStatus","data":"' + ($r -replace '[\\"]', '') + '"}'); $out.Flush()
     }
     return
   }
@@ -242,6 +270,7 @@ while ($true) {
     if ($left -le 0) { break }
     Poll-Audio
     Poll-Fullscreen
+    Poll-Wake
     if ($readTask.Wait([math]::Min($left, 170))) {
       $n = $readTask.Result
       if ($n -le 0) { Close-Bridge }   # o app fechou: a ponte fecha junto (e libera a faixa do topo)

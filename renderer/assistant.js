@@ -7,7 +7,7 @@
   const A = window.ilha.assistant;
   const card = $('voice');
   const bars = [...$('voWave').children];
-  let ai = { name: 'Pipo', voice: 'Zephyr' };
+  let ai = { name: 'Pipo', voice: 'Zephyr', volume: 70 };
   let busy = false;
   let rec = null;   // gravação em andamento
   let player = null; // voz tocando
@@ -28,25 +28,28 @@
   }
   function end(after) {
     clearTimeout(endTimer);
-    endTimer = setTimeout(() => { if (mode === 'voice') setMode('compact'); card.className = 'alert voice'; busy = false; }, after);
+    endTimer = setTimeout(() => { if (mode === 'voice') setMode('compact'); card.className = 'alert voice'; busy = false; A.busy(false); }, after);
   }
   function level(v) { // barrinhas seguem o volume (da sua voz ou da voz dele)
     const k = Math.min(1, v * 9);
     bars.forEach((b, i) => { b.style.transform = `scaleY(${0.18 + k * (0.55 + 0.45 * Math.sin(i * 1.7 + Date.now() / 90) ** 2)})`; });
   }
 
-  A.onGo(() => {
+  A.onGo((how) => {
+    const byName = !!(how && how.wake);
+    if (byName && busy) return;  // chamado pelo nome enquanto já está atendendo: ignora
     if (rec) return stopRec();   // apertou de novo: "terminei de falar"
     if (busy) return stopAll();  // apertou durante a resposta: cala
-    start();
+    start(byName);
   });
   $('voStop').onclick = () => (rec ? stopRec() : stopAll());
 
-  async function start() {
+  async function start(byName) {
     if (mode === 'alert' || mode === 'offer' || mode === 'qr') return;
     busy = true;
+    A.busy(true); // pausa o "chamar pelo nome" enquanto ele atende (não escuta a si mesmo)
     const my = ++run;
-    show('listen', 'Ouvindo… pode falar.');
+    show('listen', byName ? 'Oi! Tô ouvindo, pode falar.' : 'Ouvindo… pode falar.');
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -63,7 +66,7 @@
     src.connect(proc);
     proc.connect(mute).connect(ctx.destination);
     const t0 = Date.now();
-    let floor = 0.006, spoke = false, lastVoice = t0;
+    let floor = 0.006, spoke = false, lastVoice = t0, voiced = 0;
     rec = { stream, ctx, proc, chunks: [], rate: ctx.sampleRate, my };
     proc.onaudioprocess = (e) => {
       if (!rec) return;
@@ -75,10 +78,12 @@
       const now = Date.now();
       if (now - t0 < 350) floor = Math.max(floor, rms); // primeiros instantes: mede o barulho do ambiente
       level(rms);
-      if (rms > Math.max(0.018, floor * 2.6)) { spoke = true; lastVoice = now; }
-      if (spoke && now - lastVoice > 1300) stopRec();          // parou de falar
-      else if (!spoke && now - t0 > 7000) stopRec(true);       // não falou nada
-      else if (now - t0 > 15000) stopRec();                    // limite de 15 s
+      // Escuta mais paciente: só conta como fala depois de ~0,25 s de voz, e espera 1,7 s de silêncio
+      // (dá para respirar e pensar no meio da frase sem ele cortar).
+      if (rms > Math.max(0.016, floor * 2.4)) { voiced += d.length / rec.rate; lastVoice = now; if (voiced > 0.25) spoke = true; }
+      if (spoke && now - lastVoice > 1700) stopRec();          // parou de falar
+      else if (!spoke && now - t0 > 8000) stopRec(true);       // não falou nada
+      else if (now - t0 > 20000) stopRec();                    // limite de 20 s
     };
   }
 
@@ -95,7 +100,7 @@
     const r = closeRec();
     if (!r) return;
     level(0);
-    if (nothing) { show('error', 'Não ouvi nada. Aperte Ctrl + Alt + Espaço e fale.'); return end(3000); }
+    if (nothing) { show('error', `Não ouvi nada. Me chame de novo (${ai.name} ou Ctrl + Alt + Espaço).`); return end(3000); }
     show('think', 'Pensando…');
     const res = await A.ask(toWav(r.chunks, r.rate));
     if (r.my !== run) return; // foi cancelado
@@ -116,6 +121,7 @@
   }
   function stopAll() {
     run++;
+    A.busy(false);
     closeRec();
     if (player) { try { player.stop(); } catch { /* já parou */ } }
     level(0);
@@ -154,6 +160,30 @@
     return '';
   }
 
+  // PCM 16 bits → números, sem o pedacinho "sujo" do fim e com entrada/saída suaves (evita o estalo).
+  function cleanPcm(b64, rate) {
+    const bin = atob(b64);
+    let n = bin.length >> 1;
+    const f = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 32768) x -= 65536; f[i] = x / 32768; }
+    // Tira o silêncio/ruído do fim (abaixo de um nível bem baixo), deixando 60 ms de folga.
+    const win = Math.round(rate * 0.02);
+    let end = n;
+    while (end > win) {
+      // É fala se bastante amostras do pedaço passam de um nível; um estalo solto não conta.
+      let loud = 0;
+      for (let i = end - win; i < end; i++) if (Math.abs(f[i]) > 0.03) loud++;
+      if (loud > win * 0.05) break;
+      end -= win;
+    }
+    n = Math.min(n, end + Math.round(rate * 0.06));
+    const out = f.subarray(0, n);
+    const fin = Math.min(n, Math.round(rate * 0.012)), fout = Math.min(n, Math.round(rate * 0.08));
+    for (let i = 0; i < fin; i++) out[i] *= i / fin;
+    for (let i = 0; i < fout; i++) out[n - 1 - i] *= i / fout;
+    return out;
+  }
+
   // Microfone → WAV 16 kHz mono (pequeno e é o que o Gemini aceita).
   function toWav(chunks, rate) {
     const len = chunks.reduce((n, c) => n + c.length, 0);
@@ -182,25 +212,25 @@
     return btoa(bin);
   }
 
-  // Toca a voz (PCM 16 bits) e faz as barrinhas seguirem o que ele fala.
+  // Toca a voz (PCM 16 bits) no volume escolhido e faz as barrinhas seguirem o que ele fala.
+  // Sem estalo no fim: corta o chiadinho final e faz a voz entrar e sair suave.
   function play(b64, rate) {
     return new Promise((done) => {
-      const bin = atob(b64);
-      const n = bin.length >> 1;
-      const f = new Float32Array(n);
-      for (let i = 0; i < n; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 32768) x -= 65536; f[i] = x / 32768; }
+      const f = cleanPcm(b64, rate);
       const ctx = new AudioContext();
-      const b = ctx.createBuffer(1, n, rate);
+      const b = ctx.createBuffer(1, f.length, rate);
       b.copyToChannel(f, 0);
       const s = ctx.createBufferSource();
       s.buffer = b;
       const an = ctx.createAnalyser();
       an.fftSize = 512;
-      s.connect(an).connect(ctx.destination);
+      const vol = ctx.createGain();
+      vol.gain.value = Math.max(0.05, Math.min(1, (Number(ai.volume) || 70) / 100)) * 0.85;
+      s.connect(an).connect(vol).connect(ctx.destination);
       const data = new Float32Array(an.fftSize);
       let raf = 0;
       const tick = () => { an.getFloatTimeDomainData(data); let q = 0; for (const x of data) q += x * x; level(Math.sqrt(q / data.length)); raf = requestAnimationFrame(tick); };
-      s.onended = () => { cancelAnimationFrame(raf); player = null; ctx.close(); done(); };
+      s.onended = () => { cancelAnimationFrame(raf); player = null; setTimeout(() => ctx.close(), 250); done(); };
       player = s;
       s.start();
       tick();

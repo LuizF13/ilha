@@ -175,6 +175,14 @@
         <div class="label"><i data-icon="heart"></i><div><b>Nome do bichinho</b><span>É assim que ele se apresenta.</span></div></div>
         <input type="text" id="aiName" class="ai-name" maxlength="24" spellcheck="false">
       </div>
+      <div class="row">
+        <div class="label"><i data-icon="bell"></i><div><b>Chamar pelo nome</b><span id="aiWakeText">Diga o nome dele (ex.: "Pipo") e ele atende. Quem escuta o nome é o próprio Windows, sem internet; nada sai do PC até ele atender.</span></div></div>
+        <label class="switch"><input type="checkbox" id="aiWake"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="volume"></i><div><b>Volume da voz</b><span id="aiVolText">70%</span></div></div>
+        <input type="range" id="aiVol" min="5" max="100" step="5">
+      </div>
       <div class="row ai-voice-row">
         <div class="label"><i data-icon="music"></i><div><b>Voz</b><span>Vozes naturais do Gemini. "Ouvir" toca um exemplo.</span></div></div>
         <div class="ai-voicebox">

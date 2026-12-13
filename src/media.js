@@ -55,6 +55,10 @@ function handleLine(line) {
     bus.emit('audio', lastAudio);
   } else if (msg.type === 'fs') {
     bus.emit('fs', !!msg.data);
+  } else if (msg.type === 'wake') {
+    bus.emit('wake', String(msg.data || ''));
+  } else if (msg.type === 'wakeStatus') {
+    bus.emit('wakeStatus', String(msg.data || ''));
   } else if (msg.type === 'art') {
     let url = null;
     if (msg.data) {
@@ -118,6 +122,13 @@ function desk(line) {
   proc.stdin.write(line + '\n');
 }
 
+// Chamar pelo nome: liga o reconhecimento do Windows só com o nome (e palavras "distração"), ou desliga.
+function wake(words, distract) {
+  if (!proc) return;
+  if (!words) return proc.stdin.write('wake off\n');
+  proc.stdin.write(`wake on ${encodeURIComponent(words)} ${encodeURIComponent(distract || '')}\n`);
+}
+
 // Silencia (ou reativa) só um app, pelo volume da sessão de áudio dele.
 function mute(pids, on) {
   if (!proc || !Array.isArray(pids)) return;
@@ -141,7 +152,7 @@ function focusPlayer(id) {
 }
 
 module.exports = {
-  start, stop, command, focusPlayer, mute, desk,
+  start, stop, command, focusPlayer, mute, desk, wake,
   audio: () => lastAudio,
   on: (ev, fn) => bus.on(ev, fn),
   last: () => lastState,

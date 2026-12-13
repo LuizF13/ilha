@@ -412,9 +412,32 @@ function applyShortcut() {
     try { globalShortcut.register(AI_SHORTCUT, () => { if (island && island.isVisible()) sendIsland('assistant:go'); }); } catch { /* outro app já usa */ }
   }
 }
-ipcMain.handle('assistant:get', safe(() => ({ ...assistant.settings(), shortcut: 'Ctrl + Alt + Espaço' })));
-ipcMain.handle('assistant:set', safe((_e, patch) => { const s = assistant.setSettings(patch || {}); applyShortcut(); broadcast('assistant', s); return s; }));
-ipcMain.handle('assistant:setKey', safe(async (_e, key) => { const s = await assistant.setKey(key); applyShortcut(); broadcast('assistant', s); return s; }));
+// Chamar pelo nome: o reconhecimento de voz do Windows (no próprio PC) fica atento só ao nome.
+// O reconhecedor costuma ser o em inglês, que entende "Pipo" dito em português como "people" ou
+// "peepo": essas variações também valem. Enquanto ele está ouvindo/falando, essa escuta pausa.
+const WAKE_DISTRACT = ['pepper', 'pillow', 'peep', 'pizza', 'video', 'music', 'hello', 'okay', 'yes', 'no', 'stop', 'play', 'open', 'happy', 'keep', 'deep', 'sleep', 'pick up', 'pop', 'papo', 'pico', 'sim', 'bom dia', 'obrigado', 'agora', 'aqui', 'tipo', 'isso', 'cara', 'beleza', 'vamos', 'nossa', 'muito', 'legal', 'então', 'música', 'pipoca', 'pino', 'piso', 'people say'];
+let wakePaused = false;
+let wakeLang = '';
+function wakeWords(name) {
+  const n = String(name || 'Pipo').toLowerCase().trim();
+  const w = new Set([n]);
+  if (/^p[ie]+p+o$/.test(n)) ['pipo', 'peepo', 'pippo', 'people'].forEach((x) => w.add(x));
+  return [...w];
+}
+function applyWake() {
+  const s = assistant.settings();
+  if (s.enabled && s.hasKey && s.wake && !wakePaused && !s.fake) {
+    const words = wakeWords(s.name);
+    media.wake(words.join('|'), WAKE_DISTRACT.filter((d) => !words.includes(d)).join('|'));
+  } else media.wake('');
+}
+media.on('wake', () => { if (island && island.isVisible() && !wakePaused) sendIsland('assistant:go', { wake: true }); });
+media.on('wakeStatus', (st) => { wakeLang = st; broadcast('assistant', { wakeLang: st }); });
+media.on('ready', () => setTimeout(applyWake, 500));
+ipcMain.on('assistant:busy', (_e, on) => { wakePaused = !!on; applyWake(); });
+ipcMain.handle('assistant:get', safe(() => ({ ...assistant.settings(), shortcut: 'Ctrl + Alt + Espaço', wakeLang })));
+ipcMain.handle('assistant:set', safe((_e, patch) => { const s = assistant.setSettings(patch || {}); applyShortcut(); applyWake(); broadcast('assistant', s); return s; }));
+ipcMain.handle('assistant:setKey', safe(async (_e, key) => { const s = await assistant.setKey(key); applyShortcut(); applyWake(); broadcast('assistant', s); return s; }));
 ipcMain.handle('assistant:ask', safe((_e, wav) => assistant.ask(String(wav || ''))));
 ipcMain.handle('assistant:speak', safe((_e, text, voice) => assistant.speak(String(text || '').slice(0, 600), voice)));
 ipcMain.on('assistant:try', () => { if (island && island.isVisible()) sendIsland('assistant:go'); });

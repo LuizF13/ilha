@@ -123,6 +123,17 @@ function paintAi() {
   sel.value = ai.voice;
   const ready = ai.enabled && ai.hasKey;
   $('aiTry').disabled = !ready;
+  $('aiWake').checked = !!ai.wake;
+  $('aiWake').closest('.switch').classList.toggle('off', !ready);
+  const wl = ai.wakeLang || '';
+  $('aiWakeText').textContent = !ai.wake ? 'Diga o nome dele (ex.: "Pipo") e ele atende. Quem escuta o nome é o próprio Windows, sem internet; nada sai do PC até ele atender.'
+    : wl === 'none' ? 'Seu Windows não tem o reconhecimento de voz instalado. Use o atalho Ctrl + Alt + Espaço.'
+    : wl.startsWith('error') ? 'Não consegui ligar a escuta do nome agora. Confira se o microfone está liberado para apps.'
+    : `Ligado: é só dizer "${ai.name}".`;
+  const vol = Number.isFinite(ai.volume) ? ai.volume : 70;
+  if (document.activeElement !== $('aiVol')) $('aiVol').value = vol;
+  $('aiVol').style.setProperty('--p', ((vol - 5) / 95) * 100 + '%');
+  $('aiVolText').textContent = vol + '%';
   $('aiHear').disabled = !ai.hasKey;
   if (ai.shortcut) $('aiShortcut').textContent = ai.shortcut;
 }
@@ -151,6 +162,9 @@ $('aiKeySave').addEventListener('click', async () => {
   }
 });
 $('aiTry').addEventListener('click', () => api.assistant.tryNow());
+$('aiWake').addEventListener('change', (e) => aiSave({ wake: e.target.checked }));
+$('aiVol').addEventListener('input', (e) => { ai.volume = Number(e.target.value); paintAi(); });
+$('aiVol').addEventListener('change', (e) => aiSave({ volume: Number(e.target.value) }));
 // Exemplo da voz escolhida (é você que aperta; o som sai só aqui).
 $('aiHear').addEventListener('click', async () => {
   $('aiHear').disabled = true;
@@ -159,8 +173,10 @@ $('aiHear').addEventListener('click', async () => {
   if (r.ok && r.data && r.data.pcm) {
     const bin = atob(r.data.pcm); const n = bin.length >> 1; const f = new Float32Array(n);
     for (let i = 0; i < n; i++) { let x = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (x >= 32768) x -= 65536; f[i] = x / 32768; }
+    const fo = Math.min(n, Math.round(r.data.rate * 0.08)); for (let i = 0; i < fo; i++) f[n - 1 - i] *= i / fo; // saída suave, sem estalo
     const ctx = new AudioContext(); const b = ctx.createBuffer(1, n, r.data.rate); b.copyToChannel(f, 0);
-    const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.onended = () => { ctx.close(); $('aiHear').disabled = false; }; s.start();
+    const g = ctx.createGain(); g.gain.value = (Number($('aiVol').value) || 70) / 100 * 0.85; g.connect(ctx.destination);
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.onended = () => { ctx.close(); $('aiHear').disabled = false; }; s.start();
   } else {
     $('aiKeyState').textContent = r.ok ? 'Sua chave não tem acesso às vozes agora; ele vai responder só por escrito.' : (r.error || 'Não deu para tocar a voz.');
     $('aiHear').disabled = false;

@@ -83,13 +83,12 @@
             <div class="m-art app" id="aIcon"></div>
             <div class="m-text">
               <div class="m-title mq" id="aName"></div>
-              <div class="m-artist" id="aState">Fazendo som agora</div>
-              <div class="m-source">Som do app (áudio do Windows)</div>
+              <div class="m-artist a-state" id="aState">Fazendo som agora</div>
             </div>
             <button class="icon-btn m-open" id="aOpen" title="Abrir o app"><i data-icon="open"></i></button>
           </div>
           <div class="meter" id="aMeter"></div>
-          <div class="m-controls"><button class="pill-btn" id="aMute"></button></div>
+          <div class="m-controls a-controls"><button class="pill-btn" id="aMute"></button><button class="pill-btn" id="aOpen2"><i data-icon="open"></i>Abrir</button></div>
         </div>
         <div class="m-full" id="mFull">
           <div class="m-top">
@@ -164,14 +163,15 @@
         </div>
         <div class="share-body" id="sharePhone">
           <div class="share-intro" id="phoneIntro">
-            <div class="share-txt"><strong>Celular e PC, sem cabo</strong><span id="phoneIntroTxt">Mostre o QR code e aponte a câmera do celular: ele baixa os arquivos da prateleira e manda arquivos para cá.</span></div>
+            <div class="share-txt"><strong>Celular e PC, sem cabo</strong><span id="phoneIntroTxt">Mostre o QR e aponte a câmera do celular. Depois é só arrastar arquivos para cá que eles vão para o celular (e o celular manda para o PC).</span></div>
             <button class="pill-btn primary" id="phoneStart"><i data-icon="qr"></i>Mostrar QR</button>
           </div>
           <div class="share-qr hidden" id="phoneOn">
             <button class="qr-btn" title="Clique para ampliar"><img id="phoneQr" alt="QR code para abrir no celular"><span class="qr-zoom">Ampliar</span></button>
             <div class="share-txt" id="phoneTxt">
               <strong>Aponte a câmera do celular</strong>
-              <span id="phoneInfo"></span>
+              <span id="phoneInfo" class="hidden"></span>
+              <div class="pfiles" id="phoneFiles"></div>
               <span class="phone-status" id="phoneStatus"><i></i>Esperando o celular abrir o QR…</span>
               <div class="row-btns left"><button class="pill-btn primary" id="phonePush"><i data-icon="upload"></i>Mandar para o celular</button><button class="pill-btn" id="phoneInbox" title="Arquivos que chegaram do celular"><i data-icon="folder"></i></button><button class="pill-btn" id="phoneStop">Parar</button></div>
             </div>
@@ -186,6 +186,7 @@
             <span>No outro PC, abra a Ilha, vá em <b>Enviar → Ilhas por perto</b> e ligue <b>Ficar visível</b>.</span>
           </div>
         </div>
+        <div class="drop-hint" id="phoneDrop"><i data-icon="phone"></i> Solte para mandar ao celular</div>
         <div class="share-progress hidden" id="shareProg"><span id="shareProgTxt"></span><div class="t-bar"><div class="fill" id="shareProgBar"></div></div></div>
       </section>
 
@@ -224,9 +225,9 @@
         <div class="ctx hidden" id="shMenu">
           <button data-act="open"><i data-icon="open"></i>Abrir</button>
           <button data-act="reveal"><i data-icon="folder"></i>Mostrar na pasta</button>
-          <button data-act="copy"><i data-icon="copy"></i>Copiar o caminho</button>
-          <button data-act="zip"><i data-icon="zip"></i>Compactar em .zip</button>
-          <button data-act="phone"><i data-icon="phone"></i>Mandar para o celular</button>
+          <button data-act="copy"><i data-icon="copy"></i>Copiar caminho</button>
+          <button data-act="zip"><i data-icon="zip"></i>Compactar .zip</button>
+          <button data-act="phone"><i data-icon="phone"></i>Mandar p/ celular</button>
           <button data-act="remove"><i data-icon="trash"></i>Tirar da prateleira</button>
         </div>
         <div class="drop-hint" id="dropHint"><i data-icon="download"></i> Solte para guardar na prateleira</div>

@@ -99,10 +99,19 @@ function createIsland() {
   }
 }
 
+// Garante que a ilha está no tamanho escolhido (Pequena/Média/Grande), mesmo se algo desfizer.
+function keepIslandZoom() {
+  if (!island || island.isDestroyed()) return;
+  const want = config().scale;
+  if (Math.abs(island.webContents.getZoomFactor() - want) > 0.001) { island.webContents.setZoomFactor(want); lastAssert = 0; }
+}
+setInterval(keepIslandZoom, 2000);
+
 function placeIsland() {
   if (!island || island.isDestroyed()) return;
   island.setBounds(islandBounds());
   island.webContents.setZoomFactor(config().scale);
+  lastAssert = 0; // mudou a janela: reaplica o "aceitar clique" na próxima conferência
 }
 
 function sendIsland(ch, data) { if (island && !island.isDestroyed()) island.webContents.send(ch, data); }
@@ -129,6 +138,9 @@ function openSettings() {
     title: 'Ilha — Configurações',
     icon: path.join(ROOT, 'build', 'icon.png'),
     webPreferences: {
+      // A ilha e as configurações dividem o mesmo "tamanho de página" no Electron: se esta janela
+      // abrisse em 100%, desfaria o tamanho escolhido para a ilha. Por isso abre no mesmo tamanho.
+      zoomFactor: config().scale,
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
@@ -138,6 +150,7 @@ function openSettings() {
   settingsWin.removeMenu();
   settingsWin.loadFile(path.join(ROOT, 'renderer', 'settings.html'));
   settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.webContents.on('did-finish-load', keepIslandZoom);
   settingsWin.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   settingsWin.webContents.on('will-navigate', (e) => e.preventDefault());
   settingsWin.on('closed', () => { settingsWin = null; });
@@ -235,16 +248,26 @@ let ignoring = true;
 ipcMain.on('island:hit', (_e, rects) => { if (Array.isArray(rects)) { hitRects = rects; hitTest(); } });
 // Confere a posição do mouse ~30 vezes por segundo. Funciona também enquanto você arrasta um
 // arquivo do Explorador: ao chegar na ilha ela passa a aceitar o arquivo.
+// A própria página avisa quando sente o mouse em cima da ilha (os movimentos chegam até quando
+// a janela está deixando o clique passar). Isso vale como "mouse em cima", mesmo se a conta errar.
+let hoverAt = 0;
+ipcMain.on('island:hover', (_e, on) => { hoverAt = on ? Date.now() : 0; hitTest(); });
+let lastAssert = 0;
 function hitTest() {
   if (!island || island.isDestroyed() || !island.isVisible()) return;
   const p = screen.getCursorScreenPoint();
   const b = island.getBounds();
-  const z = config().scale;
+  // Zoom de verdade da janela (não o salvo nas configurações): a conta sempre bate com a tela.
+  const z = island.webContents.getZoomFactor() || config().scale || 1;
   const x = (p.x - b.x) / z;
   const y = (p.y - b.y) / z;
-  const inside = hitRects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
-  if (inside === !ignoring) return;
-  if (process.env.ILHA_DEBUG) console.log("hit", inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));
+  const overRect = hitRects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
+  const inside = overRect || Date.now() - hoverAt < 1200;
+  // O Windows às vezes desfaz o "aceitar clique" sozinho: reaplica o estado certo a cada meio segundo.
+  const now = Date.now();
+  if (inside === !ignoring && now - lastAssert < 500) return;
+  lastAssert = now;
+  if (process.env.ILHA_DEBUG && inside !== !ignoring) console.log('hit', inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));
   applyIgnore(!inside);
 }
 function applyIgnore(on) {
@@ -355,11 +378,14 @@ ipcMain.on('island:demo', () => sendIsland('demo'));
 
 // ---------- Enviar arquivos pelo Wi-Fi (celular e outras Ilhas na mesma rede) ----------
 // O que é enviado: os arquivos da prateleira (pastas ficam de fora; dá para compactar em .zip antes).
-share.setFilesSource(() => store.shelf().filter((f) => f.exists && !f.dir).map((f) => {
-  let size = 0;
-  try { size = fs.statSync(f.path).size; } catch { size = 0; }
-  return { path: f.path, name: f.name, size };
-}));
+const fileInfo = (p) => { let size = 0; try { size = fs.statSync(p).size; } catch { size = 0; } return { path: p, name: path.basename(p), size }; };
+// Para outra Ilha vai a prateleira; para o celular vai só a lista "para o celular" (o que você
+// arrastou na aba Enviar ou mandou de propósito).
+share.setPeerSource(() => store.shelf().filter((f) => f.exists && !f.dir).map((f) => fileInfo(f.path)));
+let phoneFiles = store.phoneList();
+const phoneListOut = () => phoneFiles.filter((p) => fs.existsSync(p)).map(fileInfo);
+share.setFilesSource(phoneListOut);
+function savePhoneFiles() { store.setPhoneList(phoneFiles); sendIsland('share:phoneFiles', phoneListOut()); }
 share.on('peers', (p) => sendIsland('share:peers', p));
 share.on('progress', (p) => sendIsland('share:progress', p));
 share.on('sent', (p) => sendIsland('share:sent', p));
@@ -370,10 +396,14 @@ share.on('phone-status', (st) => sendIsland('share:phoneStatus', st));
 function pushToPhone(paths) {
   const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && fs.existsSync(p) && fs.statSync(p).isFile());
   if (!list.length) return 0;
-  broadcast('shelf', store.addShelf(list));
+  phoneFiles = [...list, ...phoneFiles.filter((p) => !list.some((q) => q.toLowerCase() === p.toLowerCase()))].slice(0, 60);
   share.markPushed(list);
+  savePhoneFiles();
   return list.length;
 }
+ipcMain.handle('share:phoneFiles', safe(() => phoneListOut()));
+ipcMain.handle('share:phoneRemove', safe((_e, p) => { phoneFiles = phoneFiles.filter((x) => x !== p); savePhoneFiles(); return phoneListOut(); }));
+ipcMain.handle('share:phoneClear', safe(() => { phoneFiles = []; savePhoneFiles(); return []; }));
 ipcMain.handle('share:pushPick', safe(async () => {
   const r = await dialog.showOpenDialog({ title: 'Escolha os arquivos para mandar para o celular', properties: ['openFile', 'multiSelections'] });
   if (r.canceled || !r.filePaths.length) return 0;

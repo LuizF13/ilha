@@ -23,7 +23,8 @@ let server = null;
 let port = 0;
 let phoneToken = null;        // QR do celular: vale enquanto o compartilhamento estiver ligado
 let phoneTimer = null;
-let getFiles = () => [];      // arquivos da prateleira (o app informa)
+let getFiles = () => [];      // arquivos para o celular (o app informa)
+let getPeerFiles = () => [];  // arquivos para mandar a outra Ilha (a prateleira)
 let visible = false;          // aparecer para outras Ilhas
 let udp = null;
 let announceTimer = null;
@@ -342,7 +343,7 @@ function request(peer, pathname, { body, headers = {}, stream } = {}) {
 async function sendTo(peerId) {
   const peer = peers.get(peerId);
   if (!peer) throw new Error('Essa Ilha sumiu da rede.');
-  const files = getFiles();
+  const files = getPeerFiles();
   if (!files.length) throw new Error('A prateleira está vazia: arraste arquivos para a ilha primeiro.');
   bus.emit('progress', { dir: 'out', name: 'Esperando ' + peer.name + ' aceitar…', pct: 0 });
   const offer = await request(peer, '/i/offer', {
@@ -373,6 +374,7 @@ function stopAll() { stopPhone(); visible = false; stopDiscovery(); if (server) 
 module.exports = {
   on: (ev, fn) => bus.on(ev, fn),
   setFilesSource: (fn) => { getFiles = fn; },
+  setPeerSource: (fn) => { getPeerFiles = fn; },
   startPhone, stopPhone, setVisible, markPushed, phoneConnected, startDiscovery, stopDiscovery, sendTo, answerOffer, stopAll,
   status: () => ({ phone: !!phoneToken, visible, peers: listPeers(), name: deviceName(), inbox: inboxDir() })
 };

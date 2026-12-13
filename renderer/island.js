@@ -442,9 +442,29 @@ let shelf = [];
 const iconUrls = new Map();
 api.shelf.on((items) => { shelf = items; renderShelf(); render(); if (typeof updatePhoneInfo === 'function') updatePhoneInfo(); });
 // Quantos arquivos da prateleira o celular pode baixar (pastas ficam de fora).
-function updatePhoneInfo() {
-  const n = shelf.filter((f) => f.exists && !f.dir).length;
-  $('phoneInfo').textContent = `${n ? n + ' arquivo(s) na prateleira' : 'Prateleira vazia'} · clique no QR para ampliar`;
+function updatePhoneInfo() { renderPhoneFiles(); }
+// Lista "para o celular": só o que você arrastou para a aba Enviar ou mandou de propósito.
+let phoneFiles = [];
+function renderPhoneFiles() {
+  const el = $('phoneFiles');
+  if (!el) return;
+  const html = phoneFiles.length
+    ? phoneFiles.map((f) => `<span class="pfile" title="${esc(f.path)}">${esc(f.name)}<button data-rm="${esc(f.path)}" title="Tirar da lista do celular">${icon('closeLine')}</button></span>`).join('')
+    : '<span class="pfile empty">Arraste arquivos para cá</span>';
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+api.share.on('phoneFiles', (list) => { phoneFiles = Array.isArray(list) ? list : []; renderPhoneFiles(); });
+api.share.phoneFiles().then((r) => { if (r.ok) { phoneFiles = r.data; renderPhoneFiles(); } });
+$('phoneFiles').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-rm]');
+  if (b) await api.share.phoneRemove(b.dataset.rm);
+});
+// Arquivos soltos na aba Enviar (modo Celular): vão direto para o celular.
+const phoneDropMode = () => tab === 'share' && shareMode === 'phone' && mode === 'expanded';
+async function sendDroppedToPhone(paths) {
+  if (!phoneOn) await $('phoneStart').onclick();
+  const r = await api.share.push(paths);
+  if (r.ok && r.data) showShareProgress(phoneConnected ? `${r.data} arquivo(s) chegando no celular…` : `${r.data} arquivo(s) prontos. Abra o QR no celular para receber.`, 100, 3500);
 }
 function renderShelf() {
   const has = shelf.length > 0;
@@ -497,10 +517,7 @@ function openShelfMenu(i, anchor) {
   const r = anchor.getBoundingClientRect();
   menu.classList.remove('hidden');
   menu.querySelectorAll('[data-act]').forEach((b) => { b.disabled = !f.exists && b.dataset.act !== 'remove'; });
-  const mw = menu.offsetWidth;
-  const mh = menu.offsetHeight;
-  menu.style.left = Math.max(0, Math.min(pane.width - mw, r.left - pane.left)) + 'px';
-  menu.style.top = Math.max(0, Math.min(pane.height - mh, r.top - pane.top + 8)) + 'px';
+  // Fica em grade, embaixo do cartão, sempre inteiro (não precisa calcular posição).
 }
 function closeShelfMenu() { $('shMenu').classList.add('hidden'); menuIndex = -1; }
 document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#shMenu') && !e.target.closest('[data-act="menu"]')) closeShelfMenu(); });
@@ -564,6 +581,7 @@ document.addEventListener('dragenter', (e) => {
   if (!hasFiles(e) || draggingOut) return;
   e.preventDefault();
   dragDepth++;
+  if (phoneDropMode()) { island.classList.add('dropping-phone'); return; } // aba do celular aberta: vai para o celular
   island.classList.add('dropping');
   setTab('shelf');
   setMode('expanded');
@@ -572,15 +590,17 @@ document.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefau
 document.addEventListener('dragleave', (e) => {
   if (!hasFiles(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) { island.classList.remove('dropping'); scheduleCollapse(500); }
+  if (dragDepth === 0) { island.classList.remove('dropping', 'dropping-phone'); scheduleCollapse(500); }
 });
 document.addEventListener('drop', async (e) => {
   e.preventDefault();
   dragDepth = 0;
-  island.classList.remove('dropping');
+  const toPhone = island.classList.contains('dropping-phone');
+  island.classList.remove('dropping', 'dropping-phone');
   if (draggingOut) return;
   const paths = Array.from(e.dataTransfer.files || []).map((f) => api.shelf.pathFor(f)).filter(Boolean);
-  if (paths.length) { await api.shelf.add(paths); bump(); }
+  if (paths.length && toPhone) { await sendDroppedToPhone(paths); bump(); }
+  else if (paths.length) { await api.shelf.add(paths); bump(); }
   scheduleCollapse(2500);
 });
 
@@ -829,6 +849,11 @@ function scheduleCollapse(ms = 350) {
 function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
 
 let lastPointerIn = Date.now();
+// Conta para o app que o mouse está em cima da ilha (garante que o clique seja aceito).
+let hoverSent = 0;
+wrap.addEventListener('mousemove', () => { const n = Date.now(); if (n - hoverSent > 300) { hoverSent = n; api.hover(true); } });
+wrap.addEventListener('mouseenter', () => { hoverSent = Date.now(); api.hover(true); });
+wrap.addEventListener('mouseleave', () => { hoverSent = 0; api.hover(false); });
 let lastKeyAt = 0; // digitando: conta como "ainda usando a ilha"
 document.addEventListener('keydown', () => { lastKeyAt = Date.now(); });
 island.addEventListener('mousemove', () => { lastPointerIn = Date.now(); });
@@ -1369,10 +1394,16 @@ function renderMedia() {
   // Seletor de players (quando há mais de um)
   const players = $('players');
   const all = sources();
-  const showPlayers = all.length > 1 && tab === 'media';
+  // Só dois botões: Música (o player com prioridade, Spotify primeiro) e Apps (Discord, jogos...;
+  // clicando de novo passa para o próximo app que está fazendo som).
+  const best = bestMusic();
+  const apps = audioSources();
+  const showPlayers = tab === 'media' && ((best && apps.length) || apps.length > 1);
   players.classList.toggle('hidden', !showPlayers);
   if (showPlayers) {
-    const html = all.map((x) => `<button data-id="${esc(x.id)}" class="${x.id === shownId ? 'active' : ''}${isPlaying(x) ? ' playing' : ''}" title="${esc(playerInfo(x.id).name)}${x.title ? ' — ' + esc(x.title) : ''}">${brandIcon(x.id)}</button>`).join('');
+    const onApps = s && s.kind === 'audio';
+    const html = (best ? `<button data-kind="music" class="${!onApps ? 'active' : ''}${isPlaying(best) ? ' playing' : ''}" title="Música: ${esc(playerInfo(best.id).name)}${best.title ? ' — ' + esc(best.title) : ''}">${brandIcon(best.id)}</button>` : '') +
+      (apps.length ? `<button data-kind="apps" class="${onApps ? 'active' : ''}${apps.some(isPlaying) ? ' playing' : ''}" title="Som dos apps: ${esc(apps.map((x) => x.st.name).join(', '))}${apps.length > 1 ? ' (clique de novo para trocar)' : ''}">${onApps ? brandIcon(s.id) : icon('volume')}${apps.length > 1 ? `<span class="pcount">${apps.length}</span>` : ''}</button>` : '');
     if (players.dataset.html !== html) { players.innerHTML = html; players.dataset.html = html; }
   }
   const isAudio = !!s && s.kind === 'audio';
@@ -1429,6 +1460,7 @@ function renderAudioPane(s) {
   if ($('aIcon').dataset.html !== iconHtml) { $('aIcon').innerHTML = iconHtml; $('aIcon').dataset.html = iconHtml; }
   setMarquee($('aName'), st.name);
   $('aState').textContent = st.muted ? 'Silenciado pela Ilha' : s.status === 4 ? 'Fazendo som agora' : 'Em silêncio';
+  $('aState').classList.toggle('live', !st.muted && s.status === 4);
   const want = st.muted ? 'on' : 'off';
   if ($('aMute').dataset.state !== want) {
     $('aMute').dataset.state = want;
@@ -1439,7 +1471,7 @@ function renderAudioPane(s) {
 const meterBars = [];
 (function buildMeter() {
   const m = $('aMeter');
-  for (let i = 0; i < 32; i++) { const b = document.createElement('span'); m.appendChild(b); meterBars.push(b); }
+  for (let i = 0; i < 40; i++) { const b = document.createElement('span'); m.appendChild(b); meterBars.push(b); }
 })();
 // Barrinhas: na pílula seguem o nível real; no cartão, um medidor de nível.
 function updateMeters() {
@@ -1453,9 +1485,16 @@ function updateMeters() {
       b.style.transform = `scaleY(${v.toFixed(2)})`;
     });
   }
+  // Cartão do app: uma onda de barrinhas que sobe com o som (mais alta no meio, como uma onda).
   if (s && s.kind === 'audio' && mode === 'expanded') {
-    const on = Math.round((lvl || 0) * meterBars.length);
-    meterBars.forEach((b, i) => b.classList.toggle('on', i < on));
+    const t = performance.now() / 260;
+    const n = meterBars.length;
+    meterBars.forEach((b, i) => {
+      const mid = 1 - Math.abs(i - (n - 1) / 2) / (n / 2);
+      const wave = 0.55 + 0.45 * Math.sin(t + i * 0.55) * Math.cos(t * 0.7 + i * 0.21);
+      const v = (lvl || 0) > 0.02 && !s.st.muted ? Math.max(0.08, Math.min(1, (lvl || 0) * (0.35 + 0.75 * mid) * wave * 1.5)) : 0.08;
+      b.style.transform = `scaleY(${v.toFixed(3)})`;
+    });
   }
 }
 
@@ -1495,10 +1534,24 @@ $('aMute').onclick = () => {
   render();
 };
 $('aOpen').onclick = () => { const s = cur(); if (s && s.kind === 'audio') api.media.focusApp(s.st.procName); };
+$('aOpen2').onclick = () => $('aOpen').onclick();
+// O player de música com prioridade (Spotify, depois YouTube, depois outros).
+function bestMusic() {
+  if (!sessions.length) return null;
+  const playing = sessions.filter((s) => s.status === 4);
+  const list = (playing.length ? playing : sessions).slice().sort((a, b) => sourceRank(a) - sourceRank(b) || startedAt(b) - startedAt(a));
+  return list[0];
+}
 $('players').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-id]');
+  const b = e.target.closest('button[data-kind]');
   if (!b) return;
-  manualPick = b.dataset.id;
+  if (b.dataset.kind === 'music') { const m = bestMusic(); if (m) manualPick = m.id; }
+  else {
+    const apps = audioSources().sort((a, c) => startedAt(c) - startedAt(a));
+    const s = chosen();
+    const i = s && s.kind === 'audio' ? apps.findIndex((x) => x.id === s.id) : -1;
+    if (apps.length) manualPick = apps[(i + 1) % apps.length].id; // de novo: próximo app
+  }
   render();
 });
 

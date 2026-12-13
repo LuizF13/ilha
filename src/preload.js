@@ -5,6 +5,7 @@ const on = (ch, fn) => ipcRenderer.on(ch, (_e, data) => fn(data));
 
 contextBridge.exposeInMainWorld('ilha', {
   hit: (rects) => ipcRenderer.send('island:hit', rects),
+  hover: (on) => ipcRenderer.send('island:hover', !!on),
   demo: () => ipcRenderer.send('island:demo'),
   onDemo: (fn) => on('demo', fn),
   onAway: (fn) => on('away', fn),
@@ -21,6 +22,9 @@ contextBridge.exposeInMainWorld('ilha', {
     status: () => invoke('share:status'),
     openInbox: () => invoke('share:openInbox'),
     pushPick: () => invoke('share:pushPick'),
+    phoneFiles: () => invoke('share:phoneFiles'),
+    phoneRemove: (p) => invoke('share:phoneRemove', p),
+    phoneClear: () => invoke('share:phoneClear'),
     push: (paths) => invoke('share:push', paths),
     on: (ev, fn) => on('share:' + ev, fn)
   },

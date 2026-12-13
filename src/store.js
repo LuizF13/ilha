@@ -86,4 +86,8 @@ function removeShelf(p) {
 }
 function clearShelf() { shelfItems = []; write('prateleira.json', shelfItems); return shelf(); }
 
-module.exports = { config, setConfig, shelf, addShelf, removeShelf, clearShelf };
+// Lista "para o celular" (só caminhos; nada é copiado).
+function phoneList() { return read('celular.json', []).filter((p) => typeof p === 'string'); }
+function setPhoneList(list) { write('celular.json', (Array.isArray(list) ? list : []).filter((p) => typeof p === 'string')); }
+
+module.exports = { config, setConfig, shelf, addShelf, removeShelf, clearShelf, phoneList, setPhoneList };

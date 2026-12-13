@@ -270,6 +270,9 @@ function hitTest() {
   if (inside === !ignoring && now - lastAssert < 500) return;
   lastAssert = now;
   if (process.env.ILHA_DEBUG && inside !== !ignoring) console.log('hit', inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));
+  // O mouse acabou de chegar na ilha: garante que ela está por cima ANTES do clique. Assim o primeiro
+  // clique já vale, mesmo se outro app (Discord, navegador…) tiver passado na frente dela.
+  if (inside && ignoring) { island.setAlwaysOnTop(true, 'screen-saver'); island.moveTop(); }
   applyIgnore(!inside);
 }
 function applyIgnore(on) {

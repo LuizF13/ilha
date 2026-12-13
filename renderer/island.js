@@ -335,9 +335,33 @@ $('tStart').onclick = () => {
 function cancelTimer() {
   timer.running = false;
   timer.remaining = timer.duration;
+  island.classList.remove('ending', 'beat');
   saveTimer();
   renderTimer();
   render();
+}
+// Em vez de uma barra parada: bolinhas que vão se apagando, e a da vez pisca com o segundo.
+const DOTS = 24;
+function paintDots(left, active) {
+  const wrap = $('tBarWrap');
+  if (wrap.childElementCount !== DOTS) wrap.innerHTML = '<i></i>'.repeat(DOTS);
+  const frac = timer.duration ? Math.max(0, Math.min(1, left / timer.duration)) : 0;
+  const lit = Math.ceil(frac * DOTS);
+  [...wrap.children].forEach((d, i) => { d.className = i < lit - 1 ? 'on' : i === lit - 1 ? (timer.running ? 'on cur' : 'on') : ''; });
+  wrap.classList.toggle('paused', active && !timer.running);
+}
+// Reta final (últimos 10 s): os números ficam quentes e "pulam" a cada segundo, e a borda pulsa.
+function timerHeartbeat() {
+  const left = timer.running ? timer.endAt - Date.now() : Infinity;
+  const ending = left <= 10500 && left > 0;
+  island.classList.toggle('ending', ending);
+  if (!ending) return;
+  for (const el of [$('tDisplay'), $('cCount'), island]) {
+    if (!el) continue;
+    el.classList.remove('beat');
+    void el.offsetWidth; // reinicia a animação curtinha
+    el.classList.add('beat');
+  }
 }
 function renderTimer() {
   const left = timerLeft();
@@ -345,7 +369,7 @@ function renderTimer() {
   const active = timerActive();
   $('tPresets').classList.toggle('hidden', active);
   $('tBarWrap').classList.toggle('hidden', !active);
-  $('tBar').style.width = (timer.duration ? Math.max(0, Math.min(1, left / timer.duration)) * 100 : 0) + '%';
+  paintDots(left, active);
   $('tStart').textContent = timer.running ? 'Pausar' : active ? 'Continuar' : 'Iniciar';
   $('tMinus').innerHTML = active ? 'Cancelar' : `${icon('minus')} 1 min`;
   $('tMinus').onclick = active ? cancelTimer : () => setTimerDuration(timer.duration - 60000);
@@ -382,7 +406,11 @@ function timerFinished() {
   timer.remaining = timer.duration;
   saveTimer();
   renderTimer();
+  island.classList.remove('ending', 'beat');
   if (late) { render(); return; }
+  // Terminou: a ilha solta umas ondas de luz (3 vezes) junto com o aviso.
+  island.classList.remove('done-burst'); void island.offsetWidth; island.classList.add('done-burst');
+  setTimeout(() => island.classList.remove('done-burst'), 2600);
   $('alLabel').textContent = timerLabel();
   api.timerDone(`${timerLabel()} terminou.`);
   setMode('alert');
@@ -665,8 +693,16 @@ $('phonePush').onclick = async () => {
   else if (!r.ok) showShareProgress(r.error || 'Não deu para mandar.', 0, 3500);
 };
 let phoneConnected = false;
+// Animação curtinha de "deu certo": ondas de luz saindo da ilha + o pulinho dela.
+function linkBurst() {
+  island.classList.remove('link-burst', 'done-burst'); void island.offsetWidth; island.classList.add('link-burst');
+  setTimeout(() => island.classList.remove('link-burst'), 1700);
+  bump();
+}
 api.share.on('phoneStatus', (st) => {
+  const was = phoneConnected;
   phoneConnected = !!(st && st.connected);
+  if (phoneConnected && !was) { linkBurst(); const ps = $('phoneStatus'); ps.classList.remove('pop'); void ps.offsetWidth; ps.classList.add('pop'); }
   $('phoneStatus').classList.toggle('on', phoneConnected);
   $('phoneStatus').lastChild.textContent = phoneConnected ? 'Celular conectado' : 'Esperando o celular abrir o QR…';
 });
@@ -694,8 +730,8 @@ function showShareProgress(text, pct, hideAfter) {
 }
 api.share.on('peers', (p) => { sharePeers = Array.isArray(p) ? p : []; renderShare(); });
 api.share.on('progress', (p) => showShareProgress(`${p.dir === 'in' ? 'Recebendo' : 'Enviando'} ${p.name}${p.n ? ` (${p.i} de ${p.n})` : ''} · ${p.pct}%`, p.pct));
-api.share.on('received', (f) => { showShareProgress(`Chegou: ${f.name} (está na prateleira)`, 100, 4000); bump(); });
-api.share.on('sent', (p) => showShareProgress(`Enviado para ${p.to}: ${p.name}`, 100, 3500));
+api.share.on('received', (f) => { showShareProgress(`Chegou: ${f.name} (está na prateleira)`, 100, 4000); linkBurst(); });
+api.share.on('sent', (p) => { showShareProgress(`Enviado para ${p.to}: ${p.name}`, 100, 3500); linkBurst(); });
 api.share.on('phoneStopped', phoneOff);
 api.share.on('offer', (o) => {
   offerNow = o;
@@ -1602,6 +1638,7 @@ function tick() {
   if (sec !== lastSec) {
     lastSec = sec;
     renderCompact();
+    timerHeartbeat();
     if (mode === 'expanded' && tab === 'media') renderMedia();
   } else if (mode === 'expanded' && tab === 'media') {
     const s = chosen();

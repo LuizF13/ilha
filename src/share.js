@@ -141,11 +141,30 @@ label.up{display:block;text-align:center;background:linear-gradient(90deg,#0e749
 input[type=file]{display:none}#st{margin-top:12px;font-size:14px;color:#a3a3a3}
 .bar{height:6px;border-radius:3px;background:#262626;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#5eead4}
 .opt{display:flex;align-items:center;gap:8px;font-size:14px;color:#d4d4d4;margin-top:4px}
-#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-120%);background:#fafafa;color:#0a0a0a;font-weight:700;border-radius:999px;padding:10px 18px;transition:transform .35s cubic-bezier(.3,1.4,.5,1);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:9}
-#toast.on{transform:translate(-50%,0)}
+#isl{position:fixed;left:50%;top:10px;transform:translate(-50%,-70px);height:40px;max-width:92%;background:#000;color:#fafafa;border-radius:999px;display:flex;align-items:center;gap:10px;padding:0 18px 0 7px;font-weight:700;font-size:14px;z-index:9;box-shadow:0 0 0 1px #262626,0 12px 30px -12px #000;white-space:nowrap;pointer-events:none}
+#isl .tx{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#isl .ic{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#5eead4,#0e7490);color:#04201c;flex:none}
+#isl .ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#isl.on{animation:islIn .6s cubic-bezier(.3,1.45,.5,1) both,ring 1s ease-out .35s 2}
+#isl.off{animation:islOut .35s ease-in both}
+#isl.on .ic svg path{stroke-dasharray:30;stroke-dashoffset:30;animation:draw .45s ease-out .3s forwards}
+#isl.on.k-up .ic svg{animation:goUp .8s ease-in-out .3s 2}
+#isl.on.k-down .ic svg{animation:goDown .8s ease-in-out .3s 2}
+@keyframes islIn{0%{transform:translate(-50%,-70px) scaleX(.35)}100%{transform:translate(-50%,0) scaleX(1)}}
+@keyframes islOut{0%{transform:translate(-50%,0) scale(1)}100%{transform:translate(-50%,-70px) scale(.6)}}
+@keyframes ring{0%{box-shadow:0 0 0 1px #262626,0 0 0 0 rgba(94,234,212,.65)}100%{box-shadow:0 0 0 1px #262626,0 0 0 16px rgba(94,234,212,0)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes goUp{0%,100%{transform:none}45%{transform:translateY(-5px)}}
+@keyframes goDown{0%,100%{transform:none}45%{transform:translateY(5px)}}
+.live.pop{animation:livePop .9s ease-out}
+@keyframes livePop{0%{box-shadow:0 0 0 0 rgba(34,197,94,.9)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0)}}
+.file.new{animation:fileIn .5s cubic-bezier(.3,1.4,.5,1)}
+@keyframes fileIn{0%{transform:translateY(-10px) scale(.96);opacity:0}100%{transform:none;opacity:1}}
+label.up.fly{animation:flyUp .7s ease-out}
+@keyframes flyUp{0%{box-shadow:0 0 0 0 rgba(94,234,212,.7)}100%{box-shadow:0 0 0 14px rgba(94,234,212,0)}}
 </style></head><body>
-<div id="toast"></div>
-<div class="pill"><span class="dot"></span>Ilha<span class="live" title="Conectado ao PC"></span></div>
+<div id="isl"><span class="ic"></span><span class="tx"></span></div>
+<div class="pill"><span class="dot"></span>Ilha<span class="live" id="live" title="Conectado ao PC"></span></div>
 <h1>${esc(deviceName())}</h1><p class="muted">Conectado pela mesma rede Wi-Fi. Nada passa pela internet. Deixe esta página aberta para receber o que o PC mandar.</p>
 <h2>Do PC para o celular</h2>
 <label class="opt"><input type="checkbox" id="auto" checked> Baixar sozinho o que o PC mandar</label>
@@ -155,11 +174,15 @@ input[type=file]{display:none}#st{margin-top:12px;font-size:14px;color:#a3a3a3}
 <div id="st"></div><div class="bar"><i id="b"></i></div>
 <script>
 const T='/p/${token}';
-const f=document.getElementById('f'),st=document.getElementById('st'),b=document.getElementById('b'),list=document.getElementById('list'),toast=document.getElementById('toast'),auto=document.getElementById('auto');
+const f=document.getElementById('f'),st=document.getElementById('st'),b=document.getElementById('b'),list=document.getElementById('list'),isl=document.getElementById('isl'),auto=document.getElementById('auto');
 const kb=x=>x>=1048576?(x/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(x/1024))+' KB';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let seen=null;let tt=null;
-function say(t){toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),3500);}
+// Avisos numa mini ilha no topo, com animação: conectado (check), chegou (seta descendo), enviado (seta subindo).
+const ICO={ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',down:'<svg viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></svg>',up:'<svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6"/></svg>',off:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+function say(t,k){k=k||'ok';isl.querySelector('.ic').innerHTML=ICO[k];isl.querySelector('.tx').textContent=t;isl.className='';void isl.offsetWidth;isl.className='on k-'+k;clearTimeout(tt);tt=setTimeout(()=>{isl.className='off';},3400);}
+let online=false;
+function setOnline(on){if(on===online)return;online=on;const l=document.getElementById('live');l.style.opacity=on?1:.25;if(on){say('Conectado ao PC','ok');l.classList.remove('pop');void l.offsetWidth;l.classList.add('pop');}else say('Sem conexão com o PC','off');}
 function grab(x){const a=document.createElement('a');a.href=T+'/d/'+x.id;a.download=x.name;document.body.appendChild(a);a.click();a.remove();}
 async function poll(){
   try{
@@ -167,15 +190,17 @@ async function poll(){
     const fresh=Date.now()-120000;
     list.innerHTML=d.files.length?d.files.map(x=>'<a class="file'+(x.pushed>fresh?' new':'')+'" href="'+T+'/d/'+x.id+'" download><span class="t"><span class="n">'+(x.pushed>fresh?'<span class="badge">NOVO</span>':'')+esc(x.name)+'</span><span class="s">'+kb(x.size)+'</span></span><span class="go">Baixar</span></a>').join(''):'<p class="muted">Nada por enquanto. No PC, use "Mandar para o celular" na ilha.</p>';
     // O que o PC acabou de mandar: avisa e, se a opção estiver ligada, baixa sozinho.
-    if(seen){for(const x of d.files){if(x.pushed&&x.pushed>(seen[x.id]||0)){say('Chegou do PC: '+x.name);if(auto.checked)grab(x);}}}
+    setOnline(true);
+    if(seen){for(const x of d.files){if(x.pushed&&x.pushed>(seen[x.id]||0)){say('Chegou do PC: '+x.name,'down');if(auto.checked)grab(x);}}}
     seen={};for(const x of d.files)seen[x.id]=x.pushed;
-  }catch(e){list.innerHTML='<p class="muted">Sem conexão com o PC. Confira se estão no mesmo Wi-Fi e se o QR ainda está ligado na ilha.</p>';}
+  }catch(e){setOnline(false);list.innerHTML='<p class="muted">Sem conexão com o PC. Confira se estão no mesmo Wi-Fi e se o QR ainda está ligado na ilha.</p>';}
 }
 poll();setInterval(poll,2000);
 f.onchange=async()=>{const files=[...f.files];for(let i=0;i<files.length;i++){const x=files[i];st.textContent='Enviando '+x.name+' ('+(i+1)+' de '+files.length+')…';
 await new Promise((ok)=>{const r=new XMLHttpRequest();r.open('POST',T+'/up');r.setRequestHeader('x-file-name',encodeURIComponent(x.name));
 r.upload.onprogress=e=>{if(e.lengthComputable)b.style.width=(e.loaded/e.total*100)+'%'};r.onload=r.onerror=()=>ok();r.send(x);});}
-st.textContent=files.length+(files.length>1?' arquivos chegaram':' arquivo chegou')+' no PC (pasta Downloads\\\\Ilha).';b.style.width='100%';f.value='';};
+st.textContent=files.length+(files.length>1?' arquivos chegaram':' arquivo chegou')+' no PC (pasta Downloads\\\\Ilha).';b.style.width='100%';f.value='';
+say(files.length>1?files.length+' arquivos enviados ao PC':'Enviado ao PC','up');const L=document.querySelector('label.up');L.classList.remove('fly');void L.offsetWidth;L.classList.add('fly');};
 </script></body></html>`;
 }
 

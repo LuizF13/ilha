@@ -612,3 +612,24 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .a-controls { gap: 8px; }
 .m-audio .m-controls .pill-btn { min-width: 0; }
 .m-audio .m-controls #aMute { min-width: 180px; justify-content: center; }
+
+/* ---------- Timer: bolinhas e reta final ---------- */
+.t-dots { display: flex; gap: 5px; justify-content: center; margin: 15px 30px 0; }
+.t-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); transition: background 0.5s ease, transform 0.5s ease, opacity 0.5s ease; }
+.t-dots i.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.t-dots i.cur { animation: dotBlink 1s steps(2, jump-none) infinite; }
+.t-dots.paused i.on { opacity: 0.45; }
+@keyframes dotBlink { 0% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0.25; transform: scale(0.8); } }
+.island.ending #tDisplay, .island.ending #cCount { color: #ff7a5c; transition: color 0.4s; }
+.island.ending .t-dots i.on { background: #ff7a5c; }
+#tDisplay.beat, #cCount.beat { animation: tBeat 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); display: inline-block; }
+#tDisplay.beat { display: block; }
+@keyframes tBeat { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.island.ending.beat { animation: edgeBeat 0.7s ease-out; }
+@keyframes edgeBeat { 0% { box-shadow: 0 0 0 0 rgba(255, 110, 80, 0.7), 0 0 18px 2px rgba(255, 110, 80, 0.45); } 100% { box-shadow: 0 0 0 9px rgba(255, 110, 80, 0), 0 0 18px 2px rgba(255, 110, 80, 0); } }
+/* Ondas de luz saindo da ilha: fim do timer (laranja), celular conectado e arquivo enviado/recebido (verde-água). */
+.island.done-burst { --bc: 255, 160, 90; animation: doneBurst 0.85s ease-out 3; }
+.island.link-burst { --bc: 94, 234, 212; animation: doneBurst 0.8s ease-out 2; }
+@keyframes doneBurst { 0% { box-shadow: 0 0 0 0 rgba(var(--bc), 0.8), 0 0 16px 2px rgba(var(--bc), 0.5); } 100% { box-shadow: 0 0 0 20px rgba(var(--bc), 0), 0 0 16px 2px rgba(var(--bc), 0); } }
+#phoneStatus.pop { animation: statusPop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes statusPop { 0% { transform: scale(0.85); } 100% { transform: scale(1); } }

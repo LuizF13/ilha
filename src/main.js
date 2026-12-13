@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard, dialog } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -364,6 +364,22 @@ share.on('peers', (p) => sendIsland('share:peers', p));
 share.on('progress', (p) => sendIsland('share:progress', p));
 share.on('sent', (p) => sendIsland('share:sent', p));
 share.on('phone-stopped', () => sendIsland('share:phoneStopped'));
+share.on('phone-status', (st) => sendIsland('share:phoneStatus', st));
+// Do PC para o celular: o arquivo entra na prateleira e é marcado como "mandado"; a página aberta no
+// celular vê na hora, avisa e baixa sozinha.
+function pushToPhone(paths) {
+  const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && fs.existsSync(p) && fs.statSync(p).isFile());
+  if (!list.length) return 0;
+  broadcast('shelf', store.addShelf(list));
+  share.markPushed(list);
+  return list.length;
+}
+ipcMain.handle('share:pushPick', safe(async () => {
+  const r = await dialog.showOpenDialog({ title: 'Escolha os arquivos para mandar para o celular', properties: ['openFile', 'multiSelections'] });
+  if (r.canceled || !r.filePaths.length) return 0;
+  return pushToPhone(r.filePaths);
+}));
+ipcMain.handle('share:push', safe((_e, paths) => pushToPhone(paths)));
 share.on('received', (f) => {
   const s = store.addShelf([f.path]); // o que chega entra na prateleira (fica em Downloads\Ilha)
   broadcast('shelf', s);

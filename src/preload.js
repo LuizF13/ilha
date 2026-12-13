@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('ilha', {
     answer: (id, ok) => invoke('share:answer', id, ok),
     status: () => invoke('share:status'),
     openInbox: () => invoke('share:openInbox'),
+    pushPick: () => invoke('share:pushPick'),
+    push: (paths) => invoke('share:push', paths),
     on: (ev, fn) => on('share:' + ev, fn)
   },
   media: {

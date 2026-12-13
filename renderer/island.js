@@ -423,7 +423,12 @@ function renderSw(full) {
 // ---------- Prateleira ----------
 let shelf = [];
 const iconUrls = new Map();
-api.shelf.on((items) => { shelf = items; renderShelf(); render(); });
+api.shelf.on((items) => { shelf = items; renderShelf(); render(); if (typeof updatePhoneInfo === 'function') updatePhoneInfo(); });
+// Quantos arquivos da prateleira o celular pode baixar (pastas ficam de fora).
+function updatePhoneInfo() {
+  const n = shelf.filter((f) => f.exists && !f.dir).length;
+  $('phoneInfo').textContent = `${n ? n + ' arquivo(s) na prateleira' : 'Prateleira vazia'} · clique no QR para ampliar`;
+}
 function renderShelf() {
   const has = shelf.length > 0;
   $('shEmpty').classList.toggle('hidden', has);
@@ -492,6 +497,12 @@ $('shMenu').addEventListener('click', async (e) => {
   if (act === 'reveal') api.shelf.reveal(f.path);
   if (act === 'copy') { await api.shelf.copyPath(f.path); shelfNote('Caminho copiado.'); }
   if (act === 'remove') api.shelf.remove(f.path);
+  if (act === 'phone') {
+    // Liga o QR se ainda não estiver ligado e manda o arquivo para a página do celular.
+    if (!phoneOn) { setTab('share'); shareMode = 'phone'; renderShare(); await $('phoneStart').onclick(); }
+    const r = await api.share.push([f.path]);
+    shelfNote(r.ok && r.data ? (phoneConnected ? 'Mandado para o celular.' : 'Pronto: abra o QR no celular para receber.') : 'Esse item não dá para mandar (pasta?).');
+  }
   if (act === 'zip') {
     shelfNote('Compactando…', true);
     const r = await api.shelf.zip(f.path);
@@ -598,7 +609,7 @@ $('phoneStart').onclick = async () => {
   $('qrBigImg').src = r.data.qr;
   $('qrBigUrl').textContent = r.data.url.replace(/^http:\/\//, '');
   const n = r.data.files;
-  $('phoneInfo').textContent = `${n ? n + ' arquivo(s) para baixar' : 'Prateleira vazia'} · o que chegar vai para Downloads\\Ilha. Clique no QR para ampliar.`;
+  updatePhoneInfo();
   $('phoneIntro').classList.add('hidden');
   $('phoneOn').classList.remove('hidden');
 };
@@ -608,6 +619,18 @@ $('phoneStop').onclick = async () => { await api.share.phoneStop(); phoneOff(); 
 $('phoneQr').addEventListener('click', () => { setMode('qr'); });
 $('qrBig').addEventListener('click', () => { setMode('expanded'); setTab('share'); });
 $('phoneInbox').onclick = () => api.share.openInbox();
+// Do PC para o celular.
+$('phonePush').onclick = async () => {
+  const r = await api.share.pushPick();
+  if (r.ok && r.data) showShareProgress(phoneConnected ? `Mandado: ${r.data} arquivo(s). Chegando no celular…` : `${r.data} arquivo(s) prontos. Abra o QR no celular para receber.`, 100, 4000);
+  else if (!r.ok) showShareProgress(r.error || 'Não deu para mandar.', 0, 3500);
+};
+let phoneConnected = false;
+api.share.on('phoneStatus', (st) => {
+  phoneConnected = !!(st && st.connected);
+  $('phoneStatus').classList.toggle('on', phoneConnected);
+  $('phoneStatus').lastChild.textContent = phoneConnected ? 'Celular conectado' : 'Esperando o celular abrir o QR…';
+});
 $('shareVisible').addEventListener('change', async (e) => { const r = await api.share.visible(e.target.checked); if (!r.ok) e.target.checked = false; });
 $('peerList').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-peer]');

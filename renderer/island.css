@@ -571,3 +571,11 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .island:not([data-mode="qr"]) .alert.qrbig { opacity: 0; filter: blur(6px); transform: translateX(-50%) scale(0.9); pointer-events: none; transition-duration: 0.1s, 0.15s, 0.3s; }
 .island[data-mode="qr"] .alert.qrbig { opacity: 1; filter: none; transform: translateX(-50%); pointer-events: auto; transition-delay: 0.12s; }
 .island[data-mode="qr"] .alert:not(.qrbig) { opacity: 0; pointer-events: none; }
+
+/* Celular conectado */
+.phone-status { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--faint); }
+.phone-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.phone-status.on { color: var(--text); }
+.phone-status.on i { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+#phoneTxt.busy .phone-status { display: none; }
+#phoneInbox { padding: 0 9px; }

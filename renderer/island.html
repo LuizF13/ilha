@@ -172,7 +172,8 @@
             <div class="share-txt" id="phoneTxt">
               <strong>Aponte a câmera do celular</strong>
               <span id="phoneInfo"></span>
-              <div class="row-btns left"><button class="pill-btn" id="phoneInbox"><i data-icon="folder"></i>Recebidos</button><button class="pill-btn" id="phoneStop">Parar</button></div>
+              <span class="phone-status" id="phoneStatus"><i></i>Esperando o celular abrir o QR…</span>
+              <div class="row-btns left"><button class="pill-btn primary" id="phonePush"><i data-icon="upload"></i>Mandar para o celular</button><button class="pill-btn" id="phoneInbox" title="Arquivos que chegaram do celular"><i data-icon="folder"></i></button><button class="pill-btn" id="phoneStop">Parar</button></div>
             </div>
           </div>
         </div>
@@ -225,6 +226,7 @@
           <button data-act="reveal"><i data-icon="folder"></i>Mostrar na pasta</button>
           <button data-act="copy"><i data-icon="copy"></i>Copiar o caminho</button>
           <button data-act="zip"><i data-icon="zip"></i>Compactar em .zip</button>
+          <button data-act="phone"><i data-icon="phone"></i>Mandar para o celular</button>
           <button data-act="remove"><i data-icon="trash"></i>Tirar da prateleira</button>
         </div>
         <div class="drop-hint" id="dropHint"><i data-icon="download"></i> Solte para guardar na prateleira</div>

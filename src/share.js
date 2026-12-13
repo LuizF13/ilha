@@ -107,34 +107,72 @@ function receiveFile(req, res, onDone) {
 // ---------- Página do celular ----------
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function sizeTxt(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+// Cada arquivo tem um id fixo (pelo caminho), para o celular não confundir quando a lista muda.
+const fileId = (p) => crypto.createHash('sha1').update(String(p).toLowerCase()).digest('hex').slice(0, 12);
+const pushed = new Map();   // id -> quando o PC mandou para o celular ("Mandar para o celular")
+let phoneSeen = 0;          // última vez que a página do celular falou com o PC
+let phoneWasOn = false;
+function listForPhone() {
+  return getFiles().map((f) => ({ id: fileId(f.path), name: f.name, size: f.size, pushed: pushed.get(fileId(f.path)) || 0 }))
+    .sort((x, y) => y.pushed - x.pushed);
+}
+function markPushed(paths) {
+  const now = Date.now();
+  for (const p of paths) pushed.set(fileId(p), now);
+}
+function phoneConnected() { return !!phoneToken && Date.now() - phoneSeen < 7000; }
+setInterval(() => { const on = phoneConnected(); if (on !== phoneWasOn) { phoneWasOn = on; bus.emit('phone-status', { connected: on }); } }, 1500);
+
 function phonePage(token) {
-  const files = getFiles();
-  const list = files.length
-    ? files.map((f, i) => `<a class="file" href="/p/${token}/f/${i}" download><span class="n">${esc(f.name)}</span><span class="s">${sizeTxt(f.size)} · baixar</span></a>`).join('')
-    : '<p class="muted">A prateleira da Ilha está vazia. Arraste arquivos para a ilha no PC e atualize esta página.</p>';
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ilha · ${esc(deviceName())}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:#fafafa;font:15px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;padding:22px 16px 40px;max-width:560px;margin:0 auto}
 .pill{display:inline-flex;align-items:center;gap:8px;background:#171717;border-radius:999px;padding:6px 14px 6px 8px;font-weight:600;margin-bottom:18px}
-.dot{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#22d3ee,#3b82f6)}
+.dot{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#5eead4,#0e7490)}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-left:6px;box-shadow:0 0 8px #22c55e}
 h1{font-size:22px;letter-spacing:-.02em;margin-bottom:4px}h2{font-size:15px;margin:26px 0 10px;color:#a3a3a3;font-weight:600}
-.muted{color:#a3a3a3;font-size:14px}.file{display:flex;flex-direction:column;background:#171717;border-radius:16px;padding:14px 16px;margin-bottom:8px;color:#fafafa;text-decoration:none}
-.file .n{font-weight:600;word-break:break-word}.file .s{color:#7dd3fc;font-size:13px;margin-top:2px}
-label.up{display:block;text-align:center;background:linear-gradient(90deg,#3b82f6,#22d3ee);color:#fff;font-weight:700;border-radius:16px;padding:16px;cursor:pointer}
+.muted{color:#a3a3a3;font-size:14px}.file{display:flex;align-items:center;gap:12px;background:#171717;border-radius:16px;padding:14px 16px;margin-bottom:8px;color:#fafafa;text-decoration:none}
+.file .t{flex:1;min-width:0}.file .n{font-weight:600;word-break:break-word;display:block}.file .s{color:#a3a3a3;font-size:13px}
+.file .go{color:#5eead4;font-weight:700;font-size:14px;white-space:nowrap}.file.new{box-shadow:0 0 0 1.5px #5eead4 inset;background:#0f1f1f}
+.badge{display:inline-block;background:#5eead4;color:#0a0a0a;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+label.up{display:block;text-align:center;background:linear-gradient(90deg,#0e7490,#5eead4);color:#04201c;font-weight:800;border-radius:16px;padding:16px;cursor:pointer}
 input[type=file]{display:none}#st{margin-top:12px;font-size:14px;color:#a3a3a3}
-.bar{height:6px;border-radius:3px;background:#262626;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#7dd3fc}
+.bar{height:6px;border-radius:3px;background:#262626;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#5eead4}
+.opt{display:flex;align-items:center;gap:8px;font-size:14px;color:#d4d4d4;margin-top:4px}
+#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-120%);background:#fafafa;color:#0a0a0a;font-weight:700;border-radius:999px;padding:10px 18px;transition:transform .35s cubic-bezier(.3,1.4,.5,1);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:9}
+#toast.on{transform:translate(-50%,0)}
 </style></head><body>
-<div class="pill"><span class="dot"></span>Ilha</div>
-<h1>${esc(deviceName())}</h1><p class="muted">Conectado pela mesma rede Wi-Fi. Nada passa pela internet.</p>
-<h2>Arquivos da prateleira</h2>${list}
-<h2>Mandar para o PC</h2>
+<div id="toast"></div>
+<div class="pill"><span class="dot"></span>Ilha<span class="live" title="Conectado ao PC"></span></div>
+<h1>${esc(deviceName())}</h1><p class="muted">Conectado pela mesma rede Wi-Fi. Nada passa pela internet. Deixe esta página aberta para receber o que o PC mandar.</p>
+<h2>Do PC para o celular</h2>
+<label class="opt"><input type="checkbox" id="auto" checked> Baixar sozinho o que o PC mandar</label>
+<div id="list" style="margin-top:10px"><p class="muted">Carregando…</p></div>
+<h2>Do celular para o PC</h2>
 <label class="up">Escolher arquivos<input id="f" type="file" multiple></label>
 <div id="st"></div><div class="bar"><i id="b"></i></div>
 <script>
-const f=document.getElementById('f'),st=document.getElementById('st'),b=document.getElementById('b');
+const T='/p/${token}';
+const f=document.getElementById('f'),st=document.getElementById('st'),b=document.getElementById('b'),list=document.getElementById('list'),toast=document.getElementById('toast'),auto=document.getElementById('auto');
+const kb=x=>x>=1048576?(x/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(x/1024))+' KB';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seen=null;let tt=null;
+function say(t){toast.textContent=t;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),3500);}
+function grab(x){const a=document.createElement('a');a.href=T+'/d/'+x.id;a.download=x.name;document.body.appendChild(a);a.click();a.remove();}
+async function poll(){
+  try{
+    const r=await fetch(T+'/list',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+    const fresh=Date.now()-120000;
+    list.innerHTML=d.files.length?d.files.map(x=>'<a class="file'+(x.pushed>fresh?' new':'')+'" href="'+T+'/d/'+x.id+'" download><span class="t"><span class="n">'+(x.pushed>fresh?'<span class="badge">NOVO</span>':'')+esc(x.name)+'</span><span class="s">'+kb(x.size)+'</span></span><span class="go">Baixar</span></a>').join(''):'<p class="muted">Nada por enquanto. No PC, use "Mandar para o celular" na ilha.</p>';
+    // O que o PC acabou de mandar: avisa e, se a opção estiver ligada, baixa sozinho.
+    if(seen){for(const x of d.files){if(x.pushed&&x.pushed>(seen[x.id]||0)){say('Chegou do PC: '+x.name);if(auto.checked)grab(x);}}}
+    seen={};for(const x of d.files)seen[x.id]=x.pushed;
+  }catch(e){list.innerHTML='<p class="muted">Sem conexão com o PC. Confira se estão no mesmo Wi-Fi e se o QR ainda está ligado na ilha.</p>';}
+}
+poll();setInterval(poll,2000);
 f.onchange=async()=>{const files=[...f.files];for(let i=0;i<files.length;i++){const x=files[i];st.textContent='Enviando '+x.name+' ('+(i+1)+' de '+files.length+')…';
-await new Promise((ok)=>{const r=new XMLHttpRequest();r.open('POST','/p/${token}/up');r.setRequestHeader('x-file-name',encodeURIComponent(x.name));
+await new Promise((ok)=>{const r=new XMLHttpRequest();r.open('POST',T+'/up');r.setRequestHeader('x-file-name',encodeURIComponent(x.name));
 r.upload.onprogress=e=>{if(e.lengthComputable)b.style.width=(e.loaded/e.total*100)+'%'};r.onload=r.onerror=()=>ok();r.send(x);});}
 st.textContent=files.length+(files.length>1?' arquivos chegaram':' arquivo chegou')+' no PC (pasta Downloads\\\\Ilha).';b.style.width='100%';f.value='';};
 </script></body></html>`;
@@ -149,8 +187,11 @@ async function handle(req, res) {
   if (parts[0] === 'p' && phoneToken && parts[1] === phoneToken) {
     bumpPhoneTimer();
     if (req.method === 'GET' && parts.length === 2) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(phonePage(phoneToken)); }
-    if (req.method === 'GET' && parts[2] === 'f') {
-      const f = getFiles()[Number(parts[3])];
+    phoneSeen = Date.now();
+    if (req.method === 'GET' && parts[2] === 'list') return json(res, 200, { files: listForPhone(), device: deviceName() });
+    if (req.method === 'GET' && (parts[2] === 'd' || parts[2] === 'f')) {
+      const all = getFiles();
+      const f = parts[2] === 'd' ? all.find((x) => fileId(x.path) === parts[3]) : all[Number(parts[3])];
       if (!f || !fs.existsSync(f.path)) { res.writeHead(404); return res.end(); }
       res.writeHead(200, {
         'Content-Type': 'application/octet-stream',
@@ -332,6 +373,6 @@ function stopAll() { stopPhone(); visible = false; stopDiscovery(); if (server) 
 module.exports = {
   on: (ev, fn) => bus.on(ev, fn),
   setFilesSource: (fn) => { getFiles = fn; },
-  startPhone, stopPhone, setVisible, startDiscovery, stopDiscovery, sendTo, answerOffer, stopAll,
+  startPhone, stopPhone, setVisible, markPushed, phoneConnected, startDiscovery, stopDiscovery, sendTo, answerOffer, stopAll,
   status: () => ({ phone: !!phoneToken, visible, peers: listPeers(), name: deviceName(), inbox: inboxDir() })
 };

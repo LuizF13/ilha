@@ -40,6 +40,9 @@ function paint() {
   $('reserveTop').checked = cfg.reserveTop !== false;
   $('artColors').checked = cfg.artColors !== false;
   $('hideFullscreen').checked = cfg.hideFullscreen !== false;
+  $('pet').checked = cfg.pet !== false;
+  $('petRow').classList.toggle('off', cfg.pet === false);
+  document.querySelectorAll('#petAfter button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(cfg.petAfter || 3)));
   document.querySelectorAll('#theme button').forEach((b) => b.classList.toggle('active', b.dataset.v === (cfg.theme || 'blue')));
   document.querySelectorAll('#appearance button').forEach((b) => b.classList.toggle('active', b.dataset.v === (cfg.appearance || 'light')));
   applyAppearance();
@@ -102,6 +105,9 @@ $('hpos').addEventListener('click', (e) => {
   if (b) save({ hpos: b.dataset.v });
 });
 $('demoBtn').addEventListener('click', () => api.demo());
+$('pet').addEventListener('change', (e) => save({ pet: e.target.checked }));
+document.querySelectorAll('#petAfter button').forEach((b) => b.addEventListener('click', () => save({ petAfter: Number(b.dataset.v) })));
+$('petDemo').addEventListener('click', () => api.petDemo());
 $('winButtons').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (b) save({ winButtons: b.dataset.v });

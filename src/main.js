@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, shell, Notification, clipboard, dialog, powerMonitor } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -380,6 +380,25 @@ ipcMain.on('timer:done', (_e, label) => {
 
 ipcMain.on('settings:open', () => openSettings());
 ipcMain.on('island:demo', () => sendIsland('demo'));
+
+// ---------- Bichinho: sai da ilha quando você fica um tempo sem mexer no PC ----------
+// Pergunta ao Windows há quantos segundos ninguém mexe no mouse/teclado (custa quase nada).
+// Sem o bichinho na rua, olha a cada 5 s; com ele fora, a cada 0,7 s, para ele voltar rápido quando você volta.
+let petOut = false;
+function petPoll() {
+  let want = false;
+  try {
+    const c = config();
+    const limit = (c.petAfter || 3) * 60;
+    want = c.pet !== false && !!island && !island.isDestroyed() && island.isVisible() &&
+      powerMonitor.getSystemIdleTime() >= limit && powerMonitor.getSystemIdleState(limit) === 'idle';
+  } catch { want = false; }
+  if (process.env.ILHA_DEBUG && want !== petOut) console.log('pet', want, powerMonitor.getSystemIdleTime(), powerMonitor.getSystemIdleState(60));
+  if (want !== petOut) { petOut = want; sendIsland('pet', { out: want }); }
+  setTimeout(petPoll, petOut ? 700 : 5000);
+}
+setTimeout(petPoll, 5000);
+ipcMain.on('island:petDemo', () => sendIsland('pet', { out: true, demo: true }));
 
 // ---------- Enviar arquivos pelo Wi-Fi (celular e outras Ilhas na mesma rede) ----------
 // O que é enviado: os arquivos da prateleira (pastas ficam de fora; dá para compactar em .zip antes).

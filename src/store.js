@@ -20,7 +20,9 @@ const DEFAULTS = {
   reserveTop: true,    // reserva a faixa do topo: janelas maximizadas ficam abaixo da ilha
   hideFullscreen: true, // some em jogos e apps em tela cheia    // toque suave quando o timer acaba (o único som da Ilha)
   winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
-  autoStartAsked: false
+  autoStartAsked: false,
+  pet: true,           // bichinho que sai da ilha quando você fica um tempo sem mexer no PC
+  petAfter: 3          // minutos sem mexer até ele sair: 1, 3, 5 ou 10
 };
 const SCALES = [0.9, 1, 1.15];
 const MIN_FLOAT = 4;   // flutuando, fica pelo menos um pouquinho longe da borda
@@ -53,7 +55,8 @@ function setConfig(patch) {
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet']) if (k in patch) next[k] = !!patch[k];
+  if ('petAfter' in patch && [1, 3, 5, 10].includes(Number(patch.petAfter))) next.petAfter = Number(patch.petAfter);
   cfg = next;
   write('config.json', cfg);
   return cfg;

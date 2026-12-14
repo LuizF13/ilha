@@ -203,7 +203,22 @@ function unpark() {
   placeIsland();
   applyIgnore(true);
   lastAssert = 0;
+  releaseMouse('voltou');
   diag.log('ilha de volta na tela');
+}
+// Se a ilha sumiu (tela cheia) com um botão do mouse apertado nela, a página pode continuar "achando"
+// que o botão está apertado e passar a tratar cliques novos como arrasto. Ao voltar ou quando o mouse
+// entra, ela recebe um "soltou o botão" de segurança (sem efeito se nada estava apertado).
+function releaseMouse(why) {
+  if (!island || island.isDestroyed()) return;
+  diag.log('soltar botões (segurança):', why);
+  try {
+    const p = screen.getCursorScreenPoint();
+    const b = island.getBounds();
+    const z = island.webContents.getZoomFactor() || 1;
+    const x = Math.max(0, Math.round((p.x - b.x) / z)), y = Math.max(0, Math.round((p.y - b.y) / z));
+    for (const button of ['left', 'right', 'middle']) island.webContents.sendInputEvent({ type: 'mouseUp', x, y, button, clickCount: 1 });
+  } catch (e) { diag.log('releaseMouse falhou', why, String(e && e.message)); }
 }
 const islandOn = () => !!island && !island.isDestroyed() && island.isVisible() && !parked;
 function toggleIsland() {
@@ -308,7 +323,7 @@ function hitTest() {
   if (process.env.ILHA_DEBUG && inside !== !ignoring) console.log('hit', inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));
   // O mouse acabou de chegar na ilha: garante que ela está por cima ANTES do clique. Assim o primeiro
   // clique já vale, mesmo se outro app (Discord, navegador…) tiver passado na frente dela.
-  if (inside && ignoring) { island.setAlwaysOnTop(true, 'screen-saver'); island.moveTop(); }
+  if (inside && ignoring) { island.setAlwaysOnTop(true, 'screen-saver'); island.moveTop(); releaseMouse('entrou'); }
   if (inside !== !ignoring) diag.log('hit', inside ? 'DENTRO' : 'fora', { x: Math.round(x), y: Math.round(y), z, rects: hitRects.map((r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]), hover: Date.now() - hoverAt < 1200 });
   applyIgnore(!inside);
 }
@@ -651,6 +666,13 @@ app.whenReady().then(() => {
   for (const ev of ['resume', 'unlock-screen', 'user-did-become-active']) powerMonitor.on(ev, () => resync(ev));
   for (const ev of ['suspend', 'lock-screen']) powerMonitor.on(ev, () => diag.log('saiu:', ev));
   island.on('show', () => diag.log('janela: mostrar'));
+  // Sensores de clique: (1) o Windows avisou a janela que o botão foi apertado; (2) o aviso chegou
+  // até a página. Se aparecer (1) sem (2), o clique está se perdendo dentro do Electron.
+  try {
+    island.hookWindowMessage(0x0201, () => diag.log('windows: botão apertado na janela', ignoring ? '(ignorando)' : ''));
+    island.hookWindowMessage(0x0021, () => diag.log('windows: WM_MOUSEACTIVATE'));
+  } catch { /* sem gancho */ }
+  island.webContents.on('input-event', (_e, ev) => { if (ev.type === 'mouseDown' || ev.type === 'mouseUp') diag.log('electron:', ev.type, ev.button || ''); });
   island.on('hide', () => diag.log('janela: esconder'));
   island.webContents.on('render-process-gone', (_e, d) => diag.log('PÁGINA DA ILHA CAIU', d && d.reason));
   island.on('unresponsive', () => diag.log('PÁGINA DA ILHA TRAVOU (sem resposta)'));

@@ -182,7 +182,7 @@
           <div class="peer-list" id="peerList"></div>
           <div class="peer-empty" id="peerEmpty">
             <div class="ilha-loader inline" aria-hidden="true"><div class="ilha-loader-box"></div></div>
-            <span>No outro PC, abra a Ilha, vá em <b>Enviar → Ilhas por perto</b> e ligue <b>Ficar visível</b>.</span>
+            <span>No outro PC, abra a Ilha, vá em "Enviar → Ilhas por perto" e ligue "Ficar visível".</span>
           </div>
         </div>
         <div class="drop-hint" id="phoneDrop"><i data-icon="phone"></i> Solte para mandar ao celular</div>
@@ -244,7 +244,7 @@
     <!-- Outra Ilha quer enviar arquivos -->
     <div class="alert offer" id="offer">
       <div class="al-icon"><i data-icon="share"></i></div>
-      <div class="al-text"><strong id="offerFrom">Uma Ilha</strong><span id="offerWhat">quer te enviar arquivos</span></div>
+      <div class="al-text"><strong id="offerFrom" data-no-i18n>Uma Ilha</strong><span id="offerWhat">quer te enviar arquivos</span></div>
       <button class="pill-btn" id="offerNo">Recusar</button>
       <button class="pill-btn primary" id="offerYes">Aceitar</button>
     </div>
@@ -259,7 +259,7 @@
             <g class="vo-pupils"><circle cx="18.2" cy="22" r="2.2" fill="#0a0a0a"/><circle cx="32.2" cy="22" r="2.2" fill="#0a0a0a"/></g></g>
         </svg>
       </div>
-      <div class="al-text"><strong id="voName">Pipo</strong><span class="vo-heard hidden" id="voHeard"></span><span id="voText">Ouvindo…</span></div>
+      <div class="al-text"><strong id="voName" data-no-i18n>Pipo</strong><span class="vo-heard hidden" id="voHeard" data-no-i18n></span><span id="voText" data-no-i18n>Ouvindo…</span></div>
       <div class="vo-wave" id="voWave"><i></i><i></i><i></i><i></i><i></i></div>
       <button class="pill-btn" id="voStop">Parar</button>
     </div>
@@ -274,6 +274,8 @@
   </div>
   </div>
 
+  <script src="i18n-data.js"></script>
+  <script src="i18n.js"></script>
   <script src="icons.js"></script>
   <script src="players.js"></script>
   <script src="island.js"></script>

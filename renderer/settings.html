@@ -155,7 +155,7 @@
 
     <section class="card" id="aiCard">
       <h2>Assistente de voz</h2>
-      <p class="hint">Aperte <b id="aiShortcut">Ctrl + Alt + Espaço</b> em qualquer lugar e fale: o bichinho entende, responde com voz e faz pedidos (música, timer, anotar, abrir programas e sites). O microfone só liga enquanto ele está ouvindo.</p>
+      <p class="hint">Aperte Ctrl + Alt + Espaço em qualquer lugar (ou chame pelo nome) e fale: o bichinho entende, responde e faz pedidos (música, timer, anotar, abrir programas e sites). O microfone só liga enquanto ele está ouvindo.</p>
       <div class="row">
         <div class="label"><i data-icon="volume"></i><div><b>Ligar o assistente</b><span>Precisa de uma chave do Gemini (o Google dá de graça, com um limite por dia).</span></div></div>
         <label class="switch"><input type="checkbox" id="aiOn"><span class="track"></span></label>
@@ -198,6 +198,11 @@
         <div class="label"><i data-icon="play"></i><div><b>Testar agora</b><span>A ilha começa a ouvir. Fale, por exemplo: "liga um timer de 5 minutos".</span></div></div>
         <button class="btn primary" id="aiTry">Testar</button>
       </div>
+    </section>
+
+    <section class="card" id="langCard">
+      <h2>Idioma</h2>
+      <div class="flags" id="langFlags"></div>
     </section>
 
     <section class="card" id="supportCard">
@@ -254,12 +259,14 @@
 
     <section class="card note">
       <h2>Sobre curtir e salvar músicas</h2>
-      <p>O controle de mídia do Windows só permite tocar, pausar, trocar de faixa e mudar a posição. Ele não tem "curtir" nem "salvar". Por isso, o botão <span class="inline-icon" data-icon-inline="open"></span> no cartão da música abre o seu player, e lá você curte com um clique.</p>
+      <p>O controle de mídia do Windows só permite tocar, pausar, trocar de faixa e mudar a posição. Ele não tem "curtir" nem "salvar". Por isso, o botão de abrir no cartão da música abre o seu player, e lá você curte com um clique.</p>
     </section>
 
     <p class="foot">Passe o mouse na ilha (ou clique nela) para abrir. Para sair, clique com o botão direito no ícone da Ilha perto do relógio do Windows.</p>
   </main>
 
+  <script src="i18n-data.js"></script>
+  <script src="i18n.js"></script>
   <script src="icons.js"></script>
   <script src="players.js"></script>
   <script src="settings.js"></script>

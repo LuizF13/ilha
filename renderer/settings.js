@@ -22,6 +22,8 @@ async function save(patch) {
 }
 
 function paint() {
+  if (I18N.current() !== I18N.pick(cfg.lang)) I18N.apply(cfg.lang);
+  paintLangs();
   $('version').textContent = cfg.version || '—';
   document.querySelectorAll('#scale button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === cfg.scale));
   const docked = cfg.dock === 'top';
@@ -109,6 +111,15 @@ $('pet').addEventListener('change', (e) => save({ pet: e.target.checked }));
 document.querySelectorAll('#petAfter button').forEach((b) => b.addEventListener('click', () => save({ petAfter: Number(b.dataset.v) })));
 $('petDemo').addEventListener('click', () => api.petDemo());
 
+// ---------- Idioma ----------
+function paintLangs() {
+  const cur = cfg.lang || 'auto';
+  const sys = I18N.pick('auto');
+  $('langFlags').innerHTML = `<button class="flag${cur === 'auto' ? ' active' : ''}" data-lang="auto"><span class="fl">${I18N.flags[(I18N.langs().find((l) => l.id === sys) || {}).flag] || ''}</span><span>${t('Automático')}</span></button>` +
+    I18N.langs().map((l) => `<button class="flag${cur === l.id ? ' active' : ''}" data-lang="${l.id}"><span class="fl">${I18N.flags[l.flag]}</span><span data-no-i18n>${l.name}</span></button>`).join('');
+}
+$('langFlags').addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) save({ lang: b.dataset.lang }); });
+
 // ---------- Apoiar e suporte ----------
 let sup = null;
 async function loadSupport() {
@@ -161,7 +172,6 @@ function paintAi() {
   $('aiVol').style.setProperty('--p', ((vol - 5) / 95) * 100 + '%');
   $('aiVolText').textContent = vol + '%';
   $('aiHear').disabled = !ai.hasKey;
-  if (ai.shortcut) $('aiShortcut').textContent = ai.shortcut;
 }
 api.assistant.get().then((r) => { if (r.ok) { ai = r.data; paintAi(); } });
 api.assistant.on((s) => { ai = { ...ai, ...s }; paintAi(); });

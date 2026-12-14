@@ -7,6 +7,8 @@ const store = require('./store');
 const share = require('./share');
 const assistant = require('./assistant');
 const support = require('./support');
+const L = require('./lang');
+const diag = require('./diag');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -113,6 +115,7 @@ setInterval(keepIslandZoom, 2000);
 
 function placeIsland() {
   if (!island || island.isDestroyed()) return;
+  diag.log('placeIsland', islandBounds());
   island.setBounds(islandBounds());
   island.webContents.setZoomFactor(config().scale);
   lastAssert = 0; // mudou a janela: reaplica o "aceitar clique" na próxima conferência
@@ -139,7 +142,7 @@ function openSettings() {
     titleBarStyle: 'hidden',
     backgroundMaterial: 'acrylic',
     backgroundColor: '#00000000',
-    title: 'Ilha — Configurações',
+    title: L.t('Ilha — Configurações'),
     icon: path.join(ROOT, 'build', 'icon.png'),
     webPreferences: {
       // A ilha e as configurações dividem o mesmo "tamanho de página" no Electron: se esta janela
@@ -170,10 +173,10 @@ function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(ROOT, 'build', 'tray.png')));
   tray.setToolTip('Ilha');
   const menu = () => Menu.buildFromTemplate([
-    { label: 'Configurações', click: openSettings },
-    { label: island && island.isVisible() ? 'Esconder a ilha' : 'Mostrar a ilha', click: toggleIsland },
+    { label: L.t('Configurações'), click: openSettings },
+    { label: island && island.isVisible() ? L.t('Esconder a ilha') : L.t('Mostrar a ilha'), click: toggleIsland },
     { type: 'separator' },
-    { label: 'Sair da Ilha', click: () => { quitting = true; app.quit(); } }
+    { label: L.t('Sair da Ilha'), click: () => { quitting = true; app.quit(); } }
   ]);
   tray.on('click', openSettings);
   tray.on('right-click', () => tray.popUpContextMenu(menu()));
@@ -226,6 +229,7 @@ function sendBar(line) { if (line === lastBar) return; lastBar = line; media.des
 media.on('ready', () => { const h = islandHwnd(); if (h) media.desk('own ' + h); lastBar = ''; applyBar(); });
 media.on('fs', (fs) => {
   if (!island || island.isDestroyed()) return;
+  diag.log('tela cheia:', fs);
   const want = fs && config().hideFullscreen;
   if (want === away) return;
   away = want;
@@ -250,6 +254,8 @@ const safe = (fn) => async (e, ...args) => {
 let hitRects = [];
 let ignoring = true;
 ipcMain.on('island:hit', (_e, rects) => { if (Array.isArray(rects)) { hitRects = rects; hitTest(); } });
+// O que a página da ilha conta para o diário (modo, cliques, bichinho...).
+ipcMain.on('island:diag', (_e, ...parts) => diag.log('ilha:', ...parts.map((p) => (typeof p === 'string' ? p.slice(0, 200) : p))));
 // Confere a posição do mouse ~30 vezes por segundo. Funciona também enquanto você arrasta um
 // arquivo do Explorador: ao chegar na ilha ela passa a aceitar o arquivo.
 // A própria página avisa quando sente o mouse em cima da ilha (os movimentos chegam até quando
@@ -275,6 +281,7 @@ function hitTest() {
   // O mouse acabou de chegar na ilha: garante que ela está por cima ANTES do clique. Assim o primeiro
   // clique já vale, mesmo se outro app (Discord, navegador…) tiver passado na frente dela.
   if (inside && ignoring) { island.setAlwaysOnTop(true, 'screen-saver'); island.moveTop(); }
+  if (inside !== !ignoring) diag.log('hit', inside ? 'DENTRO' : 'fora', { x: Math.round(x), y: Math.round(y), z, rects: hitRects.map((r) => [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]), hover: Date.now() - hoverAt < 1200 });
   applyIgnore(!inside);
 }
 function applyIgnore(on) {
@@ -305,6 +312,7 @@ ipcMain.handle('config:get', safe(() => ({ ...config(), autoStart: autoStartOn()
 ipcMain.handle('config:set', safe((_e, patch) => {
   if (patch && 'autoStart' in patch) { applyAutoStart(patch.autoStart); delete patch.autoStart; }
   const cfg = store.setConfig(patch || {});
+  if (patch && 'lang' in patch) { L.set(cfg.lang); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.setTitle(L.t('Ilha — Configurações')); }
   placeIsland();
   applyBar();
   if (!cfg.hideFullscreen && away) { away = false; if (!hiddenByUser) { island.showInactive(); applyIgnore(true); } sendIsland('away', false); }
@@ -376,7 +384,7 @@ ipcMain.on('shelf:drag', async (e, p) => {
 ipcMain.on('timer:done', (_e, label) => {
   if (app.isPackaged && Notification.isSupported()) {
     // Sem o som padrão do Windows: o único som é o toque suave da própria ilha (que pode ser desligado).
-    new Notification({ title: 'Ilha — tempo esgotado', body: label || 'O timer terminou.', icon: path.join(ROOT, 'build', 'icon.png'), silent: true }).show();
+    new Notification({ title: L.t('Ilha — tempo esgotado'), body: label || L.t('O timer terminou.'), icon: path.join(ROOT, 'build', 'icon.png'), silent: true }).show();
   }
 });
 
@@ -396,7 +404,7 @@ function petPoll() {
       powerMonitor.getSystemIdleTime() >= limit && powerMonitor.getSystemIdleState(limit) === 'idle';
   } catch { want = false; }
   if (process.env.ILHA_DEBUG && want !== petOut) console.log('pet', want, powerMonitor.getSystemIdleTime(), powerMonitor.getSystemIdleState(60));
-  if (want !== petOut) { petOut = want; sendIsland('pet', { out: want }); }
+  if (want !== petOut) { petOut = want; diag.log('bichinho', want ? 'sai' : 'volta'); sendIsland('pet', { out: want }); }
   setTimeout(petPoll, petOut ? 700 : 5000);
 }
 setTimeout(petPoll, 5000);
@@ -439,7 +447,7 @@ ipcMain.on('assistant:busy', (_e, on) => { wakePaused = !!on; applyWake(); });
 ipcMain.handle('assistant:get', safe(() => ({ ...assistant.settings(), shortcut: 'Ctrl + Alt + Espaço', wakeLang })));
 ipcMain.handle('assistant:set', safe((_e, patch) => { const s = assistant.setSettings(patch || {}); applyShortcut(); applyWake(); broadcast('assistant', s); return s; }));
 ipcMain.handle('assistant:setKey', safe(async (_e, key) => { const s = await assistant.setKey(key); applyShortcut(); applyWake(); broadcast('assistant', s); return s; }));
-ipcMain.handle('assistant:ask', safe((_e, wav) => assistant.ask(String(wav || ''))));
+ipcMain.handle('assistant:ask', safe((_e, wav) => assistant.ask(String(wav || ''), L.name())));
 ipcMain.handle('assistant:speak', safe((_e, text, voice) => assistant.speak(String(text || '').slice(0, 600), voice)));
 ipcMain.on('assistant:try', () => { if (island && island.isVisible()) sendIsland('assistant:go'); });
 // Apoiar o projeto / suporte (dados do apoio.json do site).
@@ -501,7 +509,7 @@ ipcMain.handle('share:phoneFiles', safe(() => phoneListOut()));
 ipcMain.handle('share:phoneRemove', safe((_e, p) => { phoneFiles = phoneFiles.filter((x) => x !== p); savePhoneFiles(); return phoneListOut(); }));
 ipcMain.handle('share:phoneClear', safe(() => { phoneFiles = []; savePhoneFiles(); return []; }));
 ipcMain.handle('share:pushPick', safe(async () => {
-  const r = await dialog.showOpenDialog({ title: 'Escolha os arquivos para mandar para o celular', properties: ['openFile', 'multiSelections'] });
+  const r = await dialog.showOpenDialog({ title: L.t('Escolha os arquivos para mandar para o celular'), properties: ['openFile', 'multiSelections'] });
   if (r.canceled || !r.filePaths.length) return 0;
   return pushToPhone(r.filePaths);
 }));
@@ -513,7 +521,7 @@ share.on('received', (f) => {
 });
 share.on('offer', (o) => {
   sendIsland('share:offer', o);
-  if (app.isPackaged && Notification.isSupported()) new Notification({ title: 'Ilha — arquivos chegando', body: `${o.from} quer te enviar ${o.files.length} arquivo(s). Aceite na ilha.`, silent: true }).show();
+  if (app.isPackaged && Notification.isSupported()) new Notification({ title: L.t('Ilha — arquivos chegando'), body: L.t('{1} quer te enviar {2} arquivo(s). Aceite na ilha.', o.from, o.files.length), silent: true }).show();
 });
 ipcMain.handle('share:phone', safe(() => share.startPhone()));
 ipcMain.handle('share:phoneStop', safe(() => { share.stopPhone(); return true; }));
@@ -528,6 +536,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Pede o teclado e responde se o Windows entregou mesmo (tenta algumas vezes antes de desistir).
 ipcMain.handle('island:keyboard', async (_e, on) => {
   if (!island || island.isDestroyed()) return false;
+  diag.log('teclado', on ? 'pedir' : 'devolver');
   if (!on) { island.setFocusable(false); island.blur(); island.setAlwaysOnTop(true, 'screen-saver'); return false; }
   island.setFocusable(true);
   const h = islandHwnd();
@@ -586,6 +595,7 @@ ipcMain.on('update:install', () => { if (updater) { quitting = true; updater.qui
 
 // ---------- Início ----------
 app.whenReady().then(() => {
+  L.set(config().lang);
   // Primeira vez no app instalado: já liga "abrir junto com o Windows" (dá para desligar nas configurações).
   const cfg = config();
   if (app.isPackaged && !cfg.autoStartAsked) { applyAutoStart(true); store.setConfig({ autoStartAsked: true }); }
@@ -594,10 +604,34 @@ app.whenReady().then(() => {
   media.start();
   setupUpdater();
   applyShortcut();
-  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { placeIsland(); applyBar(); });
+  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { diag.log('tela:', ev); placeIsland(); applyBar(); });
+  // Voltando de ausência (tela bloqueada, PC suspenso, monitor desligado): a ilha se reorganiza sozinha
+  // — lugar, tamanho, "ficar por cima", área de clique e a checagem de tela cheia.
+  const resync = (why) => {
+    diag.log('voltou:', why);
+    setTimeout(() => {
+      if (!island || island.isDestroyed()) return;
+      placeIsland();
+      applyBar();
+      island.setAlwaysOnTop(true, 'screen-saver');
+      media.desk('fsreset');
+      sendIsland('resync');
+      lastAssert = 0;
+      hitTest();
+    }, 800);
+  };
+  for (const ev of ['resume', 'unlock-screen', 'user-did-become-active']) powerMonitor.on(ev, () => resync(ev));
+  for (const ev of ['suspend', 'lock-screen']) powerMonitor.on(ev, () => diag.log('saiu:', ev));
+  island.on('show', () => diag.log('janela: mostrar'));
+  island.on('hide', () => diag.log('janela: esconder'));
+  island.webContents.on('render-process-gone', (_e, d) => diag.log('PÁGINA DA ILHA CAIU', d && d.reason));
+  island.on('unresponsive', () => diag.log('PÁGINA DA ILHA TRAVOU (sem resposta)'));
+  island.on('responsive', () => diag.log('página da ilha voltou a responder'));
+  // Foto do estado a cada minuto.
+  setInterval(() => { if (island && !island.isDestroyed()) diag.log('estado', { visivel: island.isVisible(), ignorando: ignoring, zoom: island.webContents.getZoomFactor(), topo: island.isAlwaysOnTop(), bounds: island.getBounds(), longe: away, rects: hitRects.length }); }, 60000).unref();
   if (process.argv.includes('--settings')) openSettings();
 });
 
 app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* nada */ } });
-app.on('before-quit', () => { quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); });
+app.on('before-quit', () => { diag.log('saindo'); diag.flush(); quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); });

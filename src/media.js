@@ -118,7 +118,7 @@ function command(cmd, id, arg) {
 
 // Comandos da convivência com os outros apps (faixa reservada no topo, janela da própria ilha).
 function desk(line) {
-  if (!proc || typeof line !== 'string' || !/^(own \d+|focus \d+|bar off|bar \d+ \d+ -?\d+ -?\d+)$/.test(line)) return;
+  if (!proc || typeof line !== 'string' || !/^(own \d+|focus \d+|bar off|fsreset|bar \d+ \d+ -?\d+ -?\d+)$/.test(line)) return;
   proc.stdin.write(line + '\n');
 }
 

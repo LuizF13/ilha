@@ -8,6 +8,7 @@ const http = require('http');
 const dgram = require('dgram');
 const crypto = require('crypto');
 const fs = require('fs');
+const L = require('./lang');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
@@ -125,7 +126,7 @@ function phoneConnected() { return !!phoneToken && Date.now() - phoneSeen < 7000
 setInterval(() => { const on = phoneConnected(); if (on !== phoneWasOn) { phoneWasOn = on; bus.emit('phone-status', { connected: on }); } }, 1500);
 
 function phonePage(token) {
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!DOCTYPE html><html lang="${L.current()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ilha · ${esc(deviceName())}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}body{background:#0a0a0a;color:#fafafa;font:15px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif;padding:22px 16px 40px;max-width:560px;margin:0 auto}
@@ -164,13 +165,13 @@ label.up.fly{animation:flyUp .7s ease-out}
 @keyframes flyUp{0%{box-shadow:0 0 0 0 rgba(94,234,212,.7)}100%{box-shadow:0 0 0 14px rgba(94,234,212,0)}}
 </style></head><body>
 <div id="isl"><span class="ic"></span><span class="tx"></span></div>
-<div class="pill"><span class="dot"></span>Ilha<span class="live" id="live" title="Conectado ao PC"></span></div>
-<h1>${esc(deviceName())}</h1><p class="muted">Conectado pela mesma rede Wi-Fi. Nada passa pela internet. Deixe esta página aberta para receber o que o PC mandar.</p>
-<h2>Do PC para o celular</h2>
-<label class="opt"><input type="checkbox" id="auto" checked> Baixar sozinho o que o PC mandar</label>
-<div id="list" style="margin-top:10px"><p class="muted">Carregando…</p></div>
-<h2>Do celular para o PC</h2>
-<label class="up">Escolher arquivos<input id="f" type="file" multiple></label>
+<div class="pill"><span class="dot"></span>Ilha<span class="live" id="live" title="${esc(L.t("Conectado ao PC"))}"></span></div>
+<h1>${esc(deviceName())}</h1><p class="muted">${esc(L.t("Conectado pela mesma rede Wi-Fi. Nada passa pela internet. Deixe esta página aberta para receber o que o PC mandar."))}</p>
+<h2>${esc(L.t("Do PC para o celular"))}</h2>
+<label class="opt"><input type="checkbox" id="auto" checked> ${esc(L.t("Baixar sozinho o que o PC mandar"))}</label>
+<div id="list" style="margin-top:10px"><p class="muted">${esc(L.t("Carregando…"))}</p></div>
+<h2>${esc(L.t("Do celular para o PC"))}</h2>
+<label class="up">${esc(L.t("Escolher arquivos"))}<input id="f" type="file" multiple></label>
 <div id="st"></div><div class="bar"><i id="b"></i></div>
 <script>
 const T='/p/${token}';
@@ -182,25 +183,25 @@ let seen=null;let tt=null;
 const ICO={ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',down:'<svg viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></svg>',up:'<svg viewBox="0 0 24 24"><path d="M12 20V6M6 12l6-6 6 6"/></svg>',off:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
 function say(t,k){k=k||'ok';isl.querySelector('.ic').innerHTML=ICO[k];isl.querySelector('.tx').textContent=t;isl.className='';void isl.offsetWidth;isl.className='on k-'+k;clearTimeout(tt);tt=setTimeout(()=>{isl.className='off';},3400);}
 let online=false;
-function setOnline(on){if(on===online)return;online=on;const l=document.getElementById('live');l.style.opacity=on?1:.25;if(on){say('Conectado ao PC','ok');l.classList.remove('pop');void l.offsetWidth;l.classList.add('pop');}else say('Sem conexão com o PC','off');}
+function setOnline(on){if(on===online)return;online=on;const l=document.getElementById('live');l.style.opacity=on?1:.25;if(on){say(${JSON.stringify(L.t("Conectado ao PC"))},'ok');l.classList.remove('pop');void l.offsetWidth;l.classList.add('pop');}else say(${JSON.stringify(L.t("Sem conexão com o PC"))},'off');}
 function grab(x){const a=document.createElement('a');a.href=T+'/d/'+x.id;a.download=x.name;document.body.appendChild(a);a.click();a.remove();}
 async function poll(){
   try{
     const r=await fetch(T+'/list',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
     const fresh=Date.now()-120000;
-    list.innerHTML=d.files.length?d.files.map(x=>'<a class="file'+(x.pushed>fresh?' new':'')+'" href="'+T+'/d/'+x.id+'" download><span class="t"><span class="n">'+(x.pushed>fresh?'<span class="badge">NOVO</span>':'')+esc(x.name)+'</span><span class="s">'+kb(x.size)+'</span></span><span class="go">Baixar</span></a>').join(''):'<p class="muted">Nada por enquanto. No PC, use "Mandar para o celular" na ilha.</p>';
+    list.innerHTML=d.files.length?d.files.map(x=>'<a class="file'+(x.pushed>fresh?' new':'')+'" href="'+T+'/d/'+x.id+'" download><span class="t"><span class="n">'+(x.pushed>fresh?'<span class="badge">'+${JSON.stringify(L.t("NOVO"))}+'</span>':'')+esc(x.name)+'</span><span class="s">'+kb(x.size)+'</span></span><span class="go">'+${JSON.stringify(L.t("Baixar"))}+'</span></a>').join(''):'<p class="muted">'+${JSON.stringify(L.t("Nada por enquanto. No PC, use \"Mandar para o celular\" na ilha."))}+'</p>';
     // O que o PC acabou de mandar: avisa e, se a opção estiver ligada, baixa sozinho.
     setOnline(true);
-    if(seen){for(const x of d.files){if(x.pushed&&x.pushed>(seen[x.id]||0)){say('Chegou do PC: '+x.name,'down');if(auto.checked)grab(x);}}}
+    if(seen){for(const x of d.files){if(x.pushed&&x.pushed>(seen[x.id]||0)){say(${JSON.stringify(L.t("Chegou do PC:"))}+' '+x.name,'down');if(auto.checked)grab(x);}}}
     seen={};for(const x of d.files)seen[x.id]=x.pushed;
-  }catch(e){setOnline(false);list.innerHTML='<p class="muted">Sem conexão com o PC. Confira se estão no mesmo Wi-Fi e se o QR ainda está ligado na ilha.</p>';}
+  }catch(e){setOnline(false);list.innerHTML='<p class="muted">'+${JSON.stringify(L.t("Sem conexão com o PC. Confira se estão no mesmo Wi-Fi e se o QR ainda está ligado na ilha."))}+'</p>';}
 }
 poll();setInterval(poll,2000);
-f.onchange=async()=>{const files=[...f.files];for(let i=0;i<files.length;i++){const x=files[i];st.textContent='Enviando '+x.name+' ('+(i+1)+' de '+files.length+')…';
+f.onchange=async()=>{const files=[...f.files];for(let i=0;i<files.length;i++){const x=files[i];st.textContent=${JSON.stringify(L.t("Enviando {1} ({2} de {3})…"))}.replace('{1}',x.name).replace('{2}',i+1).replace('{3}',files.length);
 await new Promise((ok)=>{const r=new XMLHttpRequest();r.open('POST',T+'/up');r.setRequestHeader('x-file-name',encodeURIComponent(x.name));
 r.upload.onprogress=e=>{if(e.lengthComputable)b.style.width=(e.loaded/e.total*100)+'%'};r.onload=r.onerror=()=>ok();r.send(x);});}
-st.textContent=files.length+(files.length>1?' arquivos chegaram':' arquivo chegou')+' no PC (pasta Downloads\\\\Ilha).';b.style.width='100%';f.value='';
-say(files.length>1?files.length+' arquivos enviados ao PC':'Enviado ao PC','up');const L=document.querySelector('label.up');L.classList.remove('fly');void L.offsetWidth;L.classList.add('fly');};
+st.textContent=${JSON.stringify(L.t("{1} arquivo(s) chegaram no PC (pasta Downloads\\Ilha)."))}.replace('{1}',files.length);b.style.width='100%';f.value='';
+say(files.length>1?${JSON.stringify(L.t("{1} arquivos enviados ao PC"))}.replace('{1}',files.length):${JSON.stringify(L.t("Enviado ao PC"))},'up');const L=document.querySelector('label.up');L.classList.remove('fly');void L.offsetWidth;L.classList.add('fly');};
 </script></body></html>`;
 }
 

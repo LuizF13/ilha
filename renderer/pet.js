@@ -130,8 +130,13 @@
         { transform: tf(cx, g - 46, 'scale(0.9, 1.12)'), offset: 0.45 },
         { transform: tf(cx, r.top + r.height / 2 + SIZE_H / 2, 'scale(0.12)'), opacity: 0.2 }
       ], { duration: 640, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', fill: 'forwards' });
-      a.onfinish = () => { el.className = 'pet hidden'; a.cancel(); state = 'home'; arrived(); };
+      let finished = false;
+      const finish = () => { if (finished) return; finished = true; el.className = 'pet hidden'; try { a.cancel(); } catch { /* já acabou */ } state = 'home'; arrived(); };
+      a.onfinish = finish;
+      setTimeout(finish, 1200); // se a tela estava "dormindo" e a animação não terminou, termina assim mesmo
     }, dur + 40);
+    // Segurança: em nenhum caso ele fica preso no meio do caminho.
+    setTimeout(() => { if (state === 'return') { clearTimeout(timer); el.className = 'pet hidden'; state = 'home'; } }, dur + 2500);
   }
   // Piscadinha: fecha só um olho, rapidinho.
   function wink() {
@@ -155,6 +160,7 @@
 
   window.__pet = () => ({ state, x, outAt });
   api.onPet((p) => {
+    if (api.diag) api.diag('bichinho', p && p.out ? 'sai' : 'volta', 'estado=' + state, 'modo=' + mode);
     if (p && p.out) {
       comeOut();
       clearTimeout(demoTimer);

@@ -6,6 +6,8 @@ const on = (ch, fn) => ipcRenderer.on(ch, (_e, data) => fn(data));
 contextBridge.exposeInMainWorld('ilha', {
   hit: (rects) => ipcRenderer.send('island:hit', rects),
   hover: (on) => ipcRenderer.send('island:hover', !!on),
+  diag: (...parts) => ipcRenderer.send('island:diag', ...parts),
+  onResync: (fn) => on('resync', fn),
   demo: () => ipcRenderer.send('island:demo'),
   onDemo: (fn) => on('demo', fn),
   onAway: (fn) => on('away', fn),

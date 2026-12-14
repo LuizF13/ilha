@@ -412,7 +412,8 @@ function timerFinished() {
   island.classList.remove('done-burst'); void island.offsetWidth; island.classList.add('done-burst');
   setTimeout(() => island.classList.remove('done-burst'), 2600);
   $('alLabel').textContent = timerLabel();
-  api.timerDone(`${timerLabel()} terminou.`);
+  const done = `${timerLabel()} terminou.`;
+  api.timerDone((window.I18N && I18N.tr(done)) || done);
   setMode('alert');
   clearInterval(alarmTimer);
   if (cfg.timerSound === false) return;
@@ -479,7 +480,7 @@ function renderPhoneFiles() {
   const el = $('phoneFiles');
   if (!el) return;
   const html = phoneFiles.length
-    ? phoneFiles.map((f) => `<span class="pfile" title="${esc(f.path)}">${esc(f.name)}<button data-rm="${esc(f.path)}" title="Tirar da lista do celular">${icon('closeLine')}</button></span>`).join('')
+    ? phoneFiles.map((f) => `<span class="pfile" title="${esc(f.path)}"><span data-no-i18n>${esc(f.name)}</span><button data-rm="${esc(f.path)}" title="Tirar da lista do celular">${icon('closeLine')}</button></span>`).join('')
     : '<span class="pfile empty">Arraste arquivos para cá</span>';
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
@@ -510,7 +511,7 @@ function renderShelf() {
         <button data-act="remove" title="Tirar da prateleira">${icon('closeLine')}</button>
       </div>
       ${iconUrls.get(f.path) ? `<img src="${iconUrls.get(f.path)}" alt="">` : `<span class="ph">${icon('file')}</span>`}
-      <span class="name">${esc(f.name)}</span>
+      <span class="name" data-no-i18n>${esc(f.name)}</span>
     </div>`).join('');
   shelf.forEach((f) => {
     if (!iconUrls.has(f.path) && f.exists) {
@@ -661,7 +662,7 @@ function renderShare() {
   $('sharePeers').classList.toggle('hidden', shareMode !== 'peers');
   api.share.discover(shareMode === 'peers' && tab === 'share' && mode === 'expanded');
   $('peerEmpty').classList.toggle('hidden', sharePeers.length > 0);
-  const html = sharePeers.map((p) => `<div class="peer"><span class="av">${icon('pc')}</span><b>${esc(p.name)}</b><button class="pill-btn primary" data-peer="${esc(p.id)}">Enviar prateleira</button></div>`).join('');
+  const html = sharePeers.map((p) => `<div class="peer"><span class="av">${icon('pc')}</span><b data-no-i18n>${esc(p.name)}</b><button class="pill-btn primary" data-peer="${esc(p.id)}">Enviar prateleira</button></div>`).join('');
   if ($('peerList').dataset.html !== html) { $('peerList').innerHTML = html; $('peerList').dataset.html = html; }
   $('peersInfo').textContent = sharePeers.length ? `${sharePeers.length} Ilha(s) na mesma rede` : 'Procurando Ilhas na mesma rede…';
 }
@@ -808,6 +809,7 @@ function sizeFor(m) {
 function setMode(m) {
   if (m === mode && m !== 'compact') return;
   const prev = mode;
+  if (prev !== m && api.diag) api.diag('modo', prev + ' → ' + m);
   mode = m;
   island.dataset.mode = m;
   const grow = m !== 'compact';
@@ -1238,6 +1240,11 @@ function endDrag(e) {
 }
 island.addEventListener('pointerup', endDrag);
 island.addEventListener('pointercancel', endDrag);
+// Se o Windows "perder" o soltar do botão (troca de janela, tela bloqueada...), o arrasto não fica
+// pendurado: perdeu a captura, ou o mouse se mexe sem botão apertado → termina o arrasto.
+island.addEventListener('lostpointercapture', (e) => { if (drag.pressed && e.pointerId === drag.id) { if (api.diag) api.diag('arrasto: perdeu a captura'); endDrag(e); } });
+document.addEventListener('pointermove', (e) => { if (drag.pressed && e.buttons === 0) { if (api.diag) api.diag('arrasto: botão já solto'); endDrag({ pointerId: drag.id }); } });
+window.addEventListener('blur', () => { if (drag.active) { if (api.diag) api.diag('arrasto: janela perdeu o foco'); endDrag({ pointerId: drag.id }); } });
 // Soltou o botão fora da ilha antes de começar a arrastar: o arrasto não fica pendurado.
 document.addEventListener('pointerup', endDrag);
 window.addEventListener('blur', () => { if (drag.pressed && !drag.active) drag.pressed = false; });
@@ -1603,6 +1610,7 @@ $('players').addEventListener('click', (e) => {
 // ---------- Configurações ----------
 let firstConfig = true;
 async function applyConfig(c) {
+  if (window.I18N && I18N.current() !== I18N.pick(c.lang)) I18N.apply(c.lang); // idioma
   cfg = { ...cfg, ...c };
   document.documentElement.dataset.theme = cfg.theme || 'blue';
   paletteUrl = '__'; // reavalia as cores da música (a opção pode ter mudado)
@@ -1647,7 +1655,21 @@ function tick() {
   }
 }
 setInterval(() => { tick(); sendHit(); }, 100);
-window.addEventListener('resize', () => sendHit(true));
+window.addEventListener('resize', () => { if (api.diag) api.diag('resize', window.innerWidth + 'x' + window.innerHeight); sendHit(true); });
+
+// Diário: cada clique na ilha (onde foi e em que modo estava), para achar cliques que "não pegam".
+document.addEventListener('pointerdown', (e) => {
+  if (!api.diag) return;
+  const el = e.target.closest('[id], button, .file, .chip') || e.target;
+  api.diag('clique', (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '')), 'modo=' + mode, 'botão=' + e.button);
+}, true);
+// Voltou de ausência (tela bloqueada, monitor desligado...): reorganiza tudo.
+if (api.onResync) api.onResync(() => {
+  if (api.diag) api.diag('resync', 'modo=' + mode, 'arrastando=' + !!drag.active);
+  if (drag.pressed) endDrag({ pointerId: drag.id }); // arrasto pendurado: termina
+  applySize();
+  sendHit(true);
+});
 
 // Abertura: o loader aparece onde a ilha vai ficar e se transforma na pílula.
 document.body.classList.add('booting');

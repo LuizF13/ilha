@@ -184,6 +184,7 @@ function Close-Bridge {
 
 function Run-Command([string]$line) {
   $parts = $line.Trim() -split ' '
+  if ($line.Trim() -eq 'fsreset') { $script:lastFs = $null; $script:lastFsAt = [DateTime]::MinValue; return } # reavalia a tela cheia e avisa de novo
   if ($parts.Count -lt 2) { return }
   if ($parts[0] -eq 'focus') { if ($deskOk -and $parts[1] -match '^[0-9]+$') { try { $null = [IlhaDesk.Desk]::Focus([int64]$parts[1]) } catch {} }; return }
   if ($parts[0] -eq 'own') { if ($parts[1] -match '^[0-9]+$') { $script:ownHwnd = [int64]$parts[1] }; return }

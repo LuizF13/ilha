@@ -100,9 +100,9 @@ const TOOLS = [{
     { name: 'open_website', description: 'Abre um site no navegador.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'Endereço completo com https://' } }, required: ['url'] } }
   ]
 }];
-function systemText(name) {
+function systemText(name, langName) {
   const now = new Date().toLocaleString('pt-BR', { dateStyle: 'full', timeStyle: 'short' });
-  return `Você é ${name}, o bichinho assistente da Ilha (um app para Windows). Fala português do Brasil, de um jeito simpático, leve e bem curto (no máximo 2 frases), porque sua resposta vai ser falada em voz alta.
+  return `Você é ${name}, o bichinho assistente da Ilha (um app para Windows). Responda SEMPRE em ${langName || 'português do Brasil'}, de um jeito simpático, leve e bem curto (no máximo 2 frases), porque sua resposta vai ser falada em voz alta.
 Agora é ${now}.
 Você recebe o áudio do que a pessoa falou. Comece SEMPRE sua resposta escrevendo entre colchetes o que a pessoa disse, por exemplo: [toca a próxima música] e depois a sua resposta.
 Quando a pessoa pedir algo que suas funções fazem (música, timer, anotar, abrir programa ou site), chame a função e diga numa frase curta o que fez.
@@ -111,7 +111,7 @@ Se não entender o áudio, peça para repetir. Não invente que fez coisas que s
 }
 
 let history = []; // últimas trocas (só texto), para ele lembrar do assunto
-async function ask(wavB64) {
+async function ask(wavB64, langName) {
   if (FAKE) {
     await new Promise((r) => setTimeout(r, 900));
     return { heard: 'liga um timer de 10 segundos', text: 'Pronto! Timer de 10 segundos ligado.', calls: [{ name: 'set_timer', args: { seconds: 10 } }] };
@@ -120,7 +120,7 @@ async function ask(wavB64) {
   if (!key) throw new Error('Coloque sua chave do Gemini nas configurações da Ilha.');
   const m = await pickModels(key);
   const body = {
-    systemInstruction: { parts: [{ text: systemText(load().name) }] },
+    systemInstruction: { parts: [{ text: systemText(load().name, langName) }] },
     contents: [...history, { role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: wavB64 } }] }],
     tools: TOOLS,
     generationConfig: { temperature: 0.6, maxOutputTokens: 400, thinkingConfig: { thinkingBudget: 0 } }
@@ -152,7 +152,7 @@ async function speak(text, voice) {
   const m = await pickModels(key);
   if (!m.tts) return null;
   const j = await call(key, m.tts, {
-    contents: [{ parts: [{ text: `Leia em português do Brasil, com voz calma, suave e acolhedora, em volume moderado e ritmo natural (sem pressa, sem gritar): ${text}` }] }],
+    contents: [{ parts: [{ text: `Leia no idioma do texto, com voz calma, suave e acolhedora, em volume moderado e ritmo natural (sem pressa, sem gritar): ${text}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES.includes(voice) ? voice : load().voice } } } }
   });
   const part = ((((j.candidates || [])[0] || {}).content || {}).parts || []).find((p) => p.inlineData && p.inlineData.data);

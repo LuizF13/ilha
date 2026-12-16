@@ -77,8 +77,12 @@ function createIsland() {
   island.loadFile(path.join(ROOT, 'renderer', 'island.html'));
   island.webContents.on('did-finish-load', () => {
     island.webContents.setZoomFactor(config().scale);
-    island.showInactive();
+    if (!parked) island.showInactive();
     applyIgnore(true); // mostrar a janela desfaz o "clique atravessa"; aplica de novo
+    // Janela nova (inclusive depois de se reconstruir): conta ao ajudante qual é a janela da ilha.
+    const h = islandHwnd(); if (h) media.desk('own ' + h);
+    lastBar = '';
+    lastAssert = 0;
     setTimeout(applyBar, 300); // agora que a ilha apareceu, reserva a faixa do topo
     sendIsland('config', config());
     sendIsland('shelf', store.shelf());
@@ -89,6 +93,7 @@ function createIsland() {
   island.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   island.webContents.on('will-navigate', (e) => e.preventDefault());
   island.on('close', (e) => { if (!quitting) e.preventDefault(); });
+  wireIsland(island);
 
   // Só para testes de desenvolvimento: ILHA_SHOT=arquivo.png tira um print da ilha.
   if (!app.isPackaged && process.env.ILHA_SHOT) {
@@ -175,6 +180,7 @@ function createTray() {
   const menu = () => Menu.buildFromTemplate([
     { label: L.t('Configurações'), click: openSettings },
     { label: islandOn() ? L.t('Esconder a ilha') : L.t('Mostrar a ilha'), click: toggleIsland },
+    { label: L.t('Consertar a ilha'), click: () => rebuildIsland('pedido no menu') },
     { type: 'separator' },
     { label: L.t('Sair da Ilha'), click: () => { quitting = true; app.quit(); } }
   ]);
@@ -221,6 +227,80 @@ function releaseMouse(why) {
   } catch (e) { diag.log('releaseMouse falhou', why, String(e && e.message)); }
 }
 const islandOn = () => !!island && !island.isDestroyed() && island.isVisible() && !parked;
+
+// Sensores e avisos de cada janela da ilha (ligados de novo toda vez que ela se reconstrói).
+function wireIsland(win) {
+  const mine = () => win === island; // avisos de uma janela velha (já trocada) não contam
+  win.on('show', () => { if (mine()) diag.log('janela: mostrar'); });
+  win.on('hide', () => { if (mine()) diag.log('janela: esconder'); });
+  // Sensores de clique: (1) o Windows avisou a janela que o botão foi apertado; (2) o aviso chegou
+  // até a página. Se aparecer (1) sem (2) mais de uma vez, a ilha se reconstrói sozinha.
+  try {
+    win.hookWindowMessage(0x0201, () => { if (mine()) nativeDown(); });
+    win.hookWindowMessage(0x0021, () => { if (mine()) diag.log('windows: WM_MOUSEACTIVATE'); });
+  } catch { /* sem gancho */ }
+  win.webContents.on('input-event', (_e, ev) => { if (mine() && (ev.type === 'mouseDown' || ev.type === 'mouseUp')) diag.log('electron:', ev.type, ev.button || ''); });
+  win.webContents.on('render-process-gone', (_e, d) => { if (!mine()) return; diag.log('PÁGINA DA ILHA CAIU', d && d.reason); setTimeout(() => rebuildIsland('a página caiu'), 1000); });
+  win.on('unresponsive', () => { if (mine()) diag.log('PÁGINA DA ILHA TRAVOU (sem resposta)'); });
+  win.on('responsive', () => { if (mine()) diag.log('página da ilha voltou a responder'); });
+}
+
+// ---------- A ilha se conserta sozinha ----------
+// Troca a janela da ilha por uma novinha (o timer, as notas e a prateleira continuam, pois ficam
+// guardados). Acontece ao sair de jogo/app em tela cheia, ao voltar do bloqueio de tela e se os
+// cliques pararem de chegar na página. Também dá para pedir no menu da bandeja.
+let rebuilding = false;
+let lastRebuild = 0;
+function rebuildIsland(why) {
+  if (quitting || !island) return;
+  if (hiddenByUser && !/pedido/.test(why)) return; // escondida por você: fica escondida
+  // Acabou de se reconstruir (ou está no meio): a janela já é nova, só traz de volta.
+  if (rebuilding || (Date.now() - lastRebuild < 3000 && !/pedido/.test(why))) {
+    if (parked && !away) { unpark(); sendIsland('away', false); applyBar(); }
+    return;
+  }
+  rebuilding = true;
+  lastRebuild = Date.now();
+  diag.log('ilha se reconstruindo:', why);
+  sendBar('bar off');
+  const old = island;
+  hitRects = [];
+  hoverAt = 0;
+  missed = [];
+  parked = false;
+  hiddenByUser = false;
+  try {
+    createIsland();
+    applyIgnore(true);
+    island.webContents.once('did-finish-load', () => { rebuilding = false; diag.log('ilha reconstruída'); });
+    setTimeout(() => { rebuilding = false; }, 8000); // nunca fica presa em "reconstruindo"
+  } catch (e) {
+    rebuilding = false;
+    diag.log('reconstruir falhou', String(e && e.message));
+    island = old; // fica com a janela que já tinha
+    unpark();
+    return;
+  }
+  try { old.destroy(); } catch { /* já foi */ }
+}
+// Cliques que o Windows entregou à janela, mas a página não recebeu.
+let missed = [];
+let pendingDown = null;
+function nativeDown() {
+  diag.log('windows: botão apertado na janela', ignoring ? '(ignorando)' : '');
+  if (ignoring || pendingDown) return;
+  pendingDown = setTimeout(() => {
+    pendingDown = null;
+    const now = Date.now();
+    missed = missed.filter((t) => now - t < 15000).concat(now);
+    diag.log('clique sumiu antes de chegar na página', `(${missed.length})`);
+    if (missed.length >= 2 && now - lastRebuild > 5000) rebuildIsland('cliques não chegavam');
+  }, 900);
+}
+function pageGotClick() {
+  if (pendingDown) { clearTimeout(pendingDown); pendingDown = null; }
+  missed = [];
+}
 function toggleIsland() {
   if (!island) return;
   if (islandOn()) { hiddenByUser = true; park(); sendBar('bar off'); } else { hiddenByUser = false; unpark(); applyBar(); }
@@ -282,9 +362,10 @@ function onFullscreen(fs) {
     sendBar('bar off');              // ...e devolve o espaço do topo para o jogo
     awayTimer = setTimeout(() => { if (away && !parked) park(); }, 450);
   } else {
-    if (parked && !hiddenByUser) unpark();
-    sendIsland('away', false);
-    applyBar();
+    // Saiu do jogo/app em tela cheia (Alt+Tab, fechou...): em vez de só trazer a mesma janela de
+    // volta, a ilha volta "novinha em folha" — é a janela velha que às vezes parava de aceitar cliques.
+    if (parked && !hiddenByUser) rebuildIsland('saiu da tela cheia');
+    else { sendIsland('away', false); applyBar(); }
   }
 }
 
@@ -296,15 +377,19 @@ const safe = (fn) => async (e, ...args) => {
 // Onde a ilha está (em pontos da página). O resto da janela deixa o clique passar.
 let hitRects = [];
 let ignoring = true;
-ipcMain.on('island:hit', (_e, rects) => { if (Array.isArray(rects)) { hitRects = rects; hitTest(); } });
+const fromIsland = (e) => !!island && !island.isDestroyed() && e.sender === island.webContents;
+ipcMain.on('island:hit', (e, rects) => { if (fromIsland(e) && Array.isArray(rects)) { hitRects = rects; hitTest(); } });
 // O que a página da ilha conta para o diário (modo, cliques, bichinho...).
-ipcMain.on('island:diag', (_e, ...parts) => diag.log('ilha:', ...parts.map((p) => (typeof p === 'string' ? p.slice(0, 200) : p))));
+ipcMain.on('island:diag', (e, ...parts) => {
+  if (fromIsland(e) && parts[0] === 'clique') pageGotClick();
+  diag.log('ilha:', ...parts.map((p) => (typeof p === 'string' ? p.slice(0, 200) : p)));
+});
 // Confere a posição do mouse ~30 vezes por segundo. Funciona também enquanto você arrasta um
 // arquivo do Explorador: ao chegar na ilha ela passa a aceitar o arquivo.
 // A própria página avisa quando sente o mouse em cima da ilha (os movimentos chegam até quando
 // a janela está deixando o clique passar). Isso vale como "mouse em cima", mesmo se a conta errar.
 let hoverAt = 0;
-ipcMain.on('island:hover', (_e, on) => { hoverAt = on ? Date.now() : 0; hitTest(); });
+ipcMain.on('island:hover', (e, on) => { if (!fromIsland(e)) return; hoverAt = on ? Date.now() : 0; hitTest(); });
 let lastAssert = 0;
 function hitTest() {
   if (!islandOn()) return;
@@ -642,45 +727,48 @@ app.whenReady().then(() => {
   // Primeira vez no app instalado: já liga "abrir junto com o Windows" (dá para desligar nas configurações).
   const cfg = config();
   if (app.isPackaged && !cfg.autoStartAsked) { applyAutoStart(true); store.setConfig({ autoStartAsked: true }); }
-  createIsland();
-  createTray();
-  media.start();
-  setupUpdater();
-  applyShortcut();
-  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { diag.log('tela:', ev); placeIsland(); applyBar(); });
-  // Voltando de ausência (tela bloqueada, PC suspenso, monitor desligado): a ilha se reorganiza sozinha
-  // — lugar, tamanho, "ficar por cima", área de clique e a checagem de tela cheia.
+  diag.log('Ilha abrindo', app.getVersion());
+  // Cada passo separado: se um falhar (ex.: o Windows ainda carregando logo depois de ligar o PC),
+  // os outros continuam, e o que falhou tenta de novo um pouco depois.
+  const step = (name, fn, retry) => {
+    try { fn(); } catch (e) {
+      diag.log('falhou ao abrir:', name, String(e && e.message)); diag.flush();
+      if (retry) setTimeout(() => step(name, fn, retry - 1), 5000);
+    }
+  };
+  step('ilha', createIsland, 3);
+  step('bandeja', createTray, 6);
+  step('ajudante', () => media.start(), 3);
+  step('atualizações', setupUpdater);
+  step('atalho', applyShortcut, 3);
+  step('telas', () => { for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { diag.log('tela:', ev); placeIsland(); applyBar(); }); });
+  // Voltando de ausência (tela bloqueada, PC suspenso): a ilha volta "novinha", em uma janela nova.
+  // Só "acordar" sem ter bloqueado (user-did-become-active) apenas reorganiza.
   const resync = (why) => {
     diag.log('voltou:', why);
     setTimeout(() => {
       if (!island || island.isDestroyed()) return;
+      media.desk('fsreset');
+      if (why !== 'user-did-become-active' && !away) { rebuildIsland('voltou: ' + why); return; }
       placeIsland();
       applyBar();
       island.setAlwaysOnTop(true, 'screen-saver');
-      media.desk('fsreset');
       sendIsland('resync');
       lastAssert = 0;
       hitTest();
     }, 800);
   };
-  for (const ev of ['resume', 'unlock-screen', 'user-did-become-active']) powerMonitor.on(ev, () => resync(ev));
-  for (const ev of ['suspend', 'lock-screen']) powerMonitor.on(ev, () => diag.log('saiu:', ev));
-  island.on('show', () => diag.log('janela: mostrar'));
-  // Sensores de clique: (1) o Windows avisou a janela que o botão foi apertado; (2) o aviso chegou
-  // até a página. Se aparecer (1) sem (2), o clique está se perdendo dentro do Electron.
-  try {
-    island.hookWindowMessage(0x0201, () => diag.log('windows: botão apertado na janela', ignoring ? '(ignorando)' : ''));
-    island.hookWindowMessage(0x0021, () => diag.log('windows: WM_MOUSEACTIVATE'));
-  } catch { /* sem gancho */ }
-  island.webContents.on('input-event', (_e, ev) => { if (ev.type === 'mouseDown' || ev.type === 'mouseUp') diag.log('electron:', ev.type, ev.button || ''); });
-  island.on('hide', () => diag.log('janela: esconder'));
-  island.webContents.on('render-process-gone', (_e, d) => diag.log('PÁGINA DA ILHA CAIU', d && d.reason));
-  island.on('unresponsive', () => diag.log('PÁGINA DA ILHA TRAVOU (sem resposta)'));
-  island.on('responsive', () => diag.log('página da ilha voltou a responder'));
+  step('energia', () => {
+    for (const ev of ['resume', 'unlock-screen', 'user-did-become-active']) powerMonitor.on(ev, () => resync(ev));
+    for (const ev of ['suspend', 'lock-screen']) powerMonitor.on(ev, () => diag.log('saiu:', ev));
+  });
   // Foto do estado a cada minuto.
   setInterval(() => { if (island && !island.isDestroyed()) diag.log('estado', { visivel: island.isVisible(), estacionada: parked, ignorando: ignoring, zoom: island.webContents.getZoomFactor(), topo: island.isAlwaysOnTop(), bounds: island.getBounds(), longe: away, rects: hitRects.length }); }, 60000).unref();
+  diag.flush();
   if (process.argv.includes('--settings')) openSettings();
 });
+process.on('uncaughtException', (e) => { diag.log('ERRO:', String(e && (e.stack || e.message)).slice(0, 400)); diag.flush(); });
+process.on('unhandledRejection', (e) => { diag.log('ERRO (promessa):', String(e && (e.stack || e.message || e)).slice(0, 400)); });
 
 app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* nada */ } });

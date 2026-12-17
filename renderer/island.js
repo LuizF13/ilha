@@ -1672,9 +1672,21 @@ if (api.onResync) api.onResync(() => {
 });
 
 // Abertura: o loader aparece onde a ilha vai ficar e se transforma na pílula.
-document.body.classList.add('booting');
+// Quando a ilha se reconstrói (saiu da tela cheia, voltou do bloqueio), não repete a abertura:
+// ela só aparece do jeito normal de quando volta de um jogo.
+const quietStart = new URLSearchParams(location.search).has('volta');
+let booted = false;
+if (quietStart) wrap.classList.add('away');
+else document.body.classList.add('booting');
 function boot() {
+  if (booted) return;
+  booted = true;
   const b = $('boot');
+  if (quietStart) {
+    if (b) b.remove();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (!awayNow) wrap.classList.remove('away'); sendHit(true); }));
+    return;
+  }
   b.style.left = (anchorLeft(pos.hpos, compactSize.w) + compactSize.w / 2) + 'px';
   setTimeout(() => {
     document.body.classList.remove('booting');
@@ -1683,7 +1695,7 @@ function boot() {
     setTimeout(() => b.remove(), 600); // o loader para de animar de vez (não gasta nada depois)
   }, 1500);
 }
-setTimeout(() => { if (document.body.classList.contains('booting')) boot(); }, 4000); // se as configurações demorarem
+setTimeout(boot, 4000); // se as configurações demorarem
 
 applySize();
 renderTimer();

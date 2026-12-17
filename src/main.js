@@ -44,7 +44,7 @@ function islandBounds() {
   return { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: Math.round(BASE_H * cfg.scale) };
 }
 
-function createIsland() {
+function createIsland(quiet) {
   island = new BrowserWindow({
     ...islandBounds(),
     show: false,
@@ -74,7 +74,7 @@ function createIsland() {
   island.setAlwaysOnTop(true, 'screen-saver');
   island.removeMenu();
   island.setIgnoreMouseEvents(true, { forward: true }); // até a página dizer onde está a pílula
-  island.loadFile(path.join(ROOT, 'renderer', 'island.html'));
+  island.loadFile(path.join(ROOT, 'renderer', 'island.html'), quiet ? { query: { volta: '1' } } : undefined);
   island.webContents.on('did-finish-load', () => {
     island.webContents.setZoomFactor(config().scale);
     if (!parked) island.showInactive();
@@ -270,7 +270,7 @@ function rebuildIsland(why) {
   parked = false;
   hiddenByUser = false;
   try {
-    createIsland();
+    createIsland(true); // sem a animação de abertura: só aparece como quando volta de um jogo
     applyIgnore(true);
     island.webContents.once('did-finish-load', () => { rebuilding = false; diag.log('ilha reconstruída'); });
     setTimeout(() => { rebuilding = false; }, 8000); // nunca fica presa em "reconstruindo"

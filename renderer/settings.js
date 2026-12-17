@@ -134,6 +134,16 @@ async function loadSupport() {
   $('supportLinks').innerHTML = sup.links.map((l, i) => `<button class="support-link" data-i="${i}"><b>${l.title.replace(/</g, '&lt;')}</b>${l.desc ? `<span>${l.desc.replace(/</g, '&lt;')}</span>` : ''}</button>`).join('');
   $('supportMail').classList.toggle('hidden', !sup.support.email);
 }
+// "Apoiar" só aparece quando há uma forma de apoio configurada no apoio.json (Pix ou link)
+// e ela não foi escondida lá ("apoiar": false). Sem isso, o cartão fica só com o Suporte.
+api.support.get().then((r) => {
+  const d = r.ok ? r.data : null;
+  const show = !!d && !(d.raw && d.raw.apoiar === false) && !!(d.pix || d.links.length);
+  $('supportRow').classList.toggle('hidden', !show);
+  if (!show) $('supportPanel').classList.add('hidden');
+  $('supportTitle').textContent = show ? 'Apoiar e suporte' : 'Suporte';
+  if (d && d.support.email) $('supportMail').classList.remove('hidden');
+});
 $('supportBtn').addEventListener('click', () => {
   const open = $('supportPanel').classList.toggle('hidden') === false;
   $('supportBtn').textContent = open ? 'Fechar' : 'Apoiar';

@@ -194,3 +194,62 @@ body.dark .brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .flag .fl { width: 24px; height: 16px; border-radius: 3px; overflow: hidden; display: block; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
 .flag .fl svg { width: 100%; height: 100%; display: block; }
 .btns { display: flex; gap: 6px; flex: none; }
+
+/* ---------- Datas especiais: Natal e Ano Novo (também nesta janela) ---------- */
+.season-garland, .season-snow, .season-hat, .season-banner { display: none; pointer-events: none; }
+body[data-season] .season-garland, body[data-season] .season-snow { display: block; }
+body[data-season="christmas"] .season-hat { display: block; }
+body[data-season] .season-banner { display: flex; pointer-events: auto; }
+
+.season-garland { position: fixed; left: 0; right: 0; top: 40px; height: 18px; z-index: 6; overflow: hidden; }
+.season-garland svg { position: absolute; left: 0; top: 0; height: 9px; }
+.season-garland path { fill: none; stroke: #2f4a37; stroke-width: 1.3; }
+body.dark .season-garland path { stroke: #4b6b55; }
+body[data-season="newyear"] .season-garland path { stroke: #8a7330; }
+.season-garland i {
+  --c: #ef4444;
+  position: absolute; top: 4px; width: 7px; height: 9px; margin-left: -3.5px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: radial-gradient(circle at 40% 35%, #fff 0 12%, var(--c) 45%);
+  box-shadow: 0 0 6px 1px var(--c);
+  animation: season-blink 1.9s ease-in-out infinite alternate;
+}
+.season-garland i::before { content: ""; position: absolute; left: 2px; top: -2px; width: 3px; height: 3px; border-radius: 1px; background: #3a3a3a; }
+.season-garland i:nth-of-type(4n + 1) { --c: #ef4444; }
+.season-garland i:nth-of-type(4n + 2) { --c: #22c55e; animation-delay: -0.8s; }
+.season-garland i:nth-of-type(4n + 3) { --c: #f59e0b; animation-delay: -0.3s; }
+.season-garland i:nth-of-type(4n + 4) { --c: #3b82f6; animation-delay: -1.3s; }
+body[data-season="newyear"] .season-garland i:nth-of-type(odd) { --c: #eab308; }
+body[data-season="newyear"] .season-garland i:nth-of-type(even) { --c: #fde68a; }
+@keyframes season-blink { from { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); } to { opacity: 1; box-shadow: 0 0 8px 2px var(--c); } }
+
+.season-snow { position: fixed; left: 0; right: 0; top: 44px; bottom: 0; z-index: 4; overflow: hidden; }
+.season-snow i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #c7d2e0; opacity: 0; animation: season-fall 14s linear infinite; }
+body.dark .season-snow i { background: #f1f5f9; }
+body[data-season="newyear"] .season-snow i { border-radius: 1px; width: 5px; height: 8px; background: #eab308; }
+body[data-season="newyear"] .season-snow i:nth-child(3n) { background: #f472b6; }
+body[data-season="newyear"] .season-snow i:nth-child(3n + 1) { background: #38bdf8; }
+@keyframes season-fall {
+  0% { top: -10px; transform: translateX(0) rotate(0); opacity: 0; }
+  8% { opacity: 0.7; }
+  50% { transform: translateX(24px) rotate(180deg); }
+  92% { opacity: 0.55; }
+  100% { top: 100%; transform: translateX(-6px) rotate(360deg); opacity: 0; }
+}
+
+.brand { position: relative; }
+.season-hat { position: absolute; left: 10px; top: -12px; width: 42px; height: 35px; transform: rotate(-18deg); z-index: 2; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2)); }
+
+.season-banner {
+  align-items: center; gap: 14px; margin: 6px 0 2px; padding: 14px 16px; border-radius: 18px; color: #fff;
+  background: linear-gradient(120deg, #b91c1c, #dc2626 45%, #15803d);
+}
+body[data-season="newyear"] .season-banner { background: linear-gradient(120deg, #1c1917, #44403c 50%, #854d0e); }
+.season-banner .sb-art { width: 38px; height: 38px; flex: none; }
+.season-banner .sb-art svg { width: 100%; height: 100%; }
+.season-banner strong { display: block; font-size: 15px; font-weight: 600; }
+.season-banner span { display: block; font-size: 12.5px; opacity: 0.88; }
+.season-banner .sb-off { margin-left: auto; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: #fff; background: rgba(255, 255, 255, 0.16); }
+.season-banner .sb-off:hover { background: rgba(255, 255, 255, 0.26); }
+
+@media (prefers-reduced-motion: reduce) { .season-garland i { animation: none; } .season-snow { display: none !important; } }

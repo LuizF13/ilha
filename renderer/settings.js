@@ -16,6 +16,56 @@ let cfg = {};
 let sessions = [];
 let audioApps = new Map(); // nome do processo -> { name, muted, at }
 
+// ---------- Datas especiais (Natal e Ano Novo) nesta janela ----------
+// Mesmas datas da ilha: Natal 1 a 26/12, Ano Novo 27/12 a 2/1. Varal, neve, gorro e um cartão no topo
+// com o botão "Desativar tema".
+const SEASON_ART = {
+  christmas: '<svg viewBox="0 0 40 40"><path d="M20 4 L29 16 H24 L32 26 H25 L33 34 H7 L15 26 H8 L16 16 H11 Z" fill="#bbf7d0"/><rect x="17.5" y="34" width="5" height="4" rx="1" fill="#fde68a"/><circle cx="20" cy="5" r="2.6" fill="#fde047"/><circle cx="16" cy="21" r="1.6" fill="#fca5a5"/><circle cx="24" cy="29" r="1.6" fill="#fca5a5"/><circle cx="21" cy="14" r="1.3" fill="#fff"/></svg>',
+  newyear: '<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round"><g stroke="#fde68a" stroke-width="2"><path d="M20 4v7M20 29v7M4 20h7M29 20h7M8.7 8.7l4.9 4.9M26.4 26.4l4.9 4.9M8.7 31.3l4.9-4.9M26.4 13.6l4.9-4.9"/></g><circle cx="20" cy="20" r="3.5" fill="#facc15"/></svg>'
+};
+function seasonFor(d) {
+  const m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day <= 26) return 'christmas';
+  if ((m === 12 && day >= 27) || (m === 1 && day <= 2)) return 'newyear';
+  return '';
+}
+let seasonBuilt = false;
+function applySeason() {
+  const now = new Date();
+  const s = cfg.season === 'off' ? '' : seasonFor(now);
+  if ((document.body.dataset.season || '') !== s) { if (s) document.body.dataset.season = s; else delete document.body.dataset.season; }
+  if (!s) return;
+  if (!seasonBuilt) {
+    seasonBuilt = true;
+    const n = 40;
+    let wire = 'M0,1';
+    for (let i = 0; i < n; i++) wire += ` Q${i * 40 + 20},9 ${i * 40 + 40},1`;
+    $('seasonGarland').innerHTML = `<svg width="${n * 40}" height="9" viewBox="0 0 ${n * 40} 9"><path d="${wire}"/></svg>` +
+      Array.from({ length: n }, (_, i) => `<i style="left:${i * 40 + 20}px"></i>`).join('');
+    $('seasonSnow').innerHTML = Array.from({ length: 14 }, (_, i) => {
+      const size = 3 + (i * 7) % 4;
+      return `<i style="left:${(i * 53) % 100}%;width:${size}px;height:${size}px;animation-duration:${11 + (i * 5) % 8}s;animation-delay:-${(i * 2.3) % 14}s"></i>`;
+    }).join('');
+  }
+  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+  $('seasonArt').innerHTML = SEASON_ART[s];
+  if (s === 'christmas') {
+    $('seasonTitle').textContent = t('Boas festas!');
+    $('seasonText').textContent = t('A Ilha entrou no clima de Natal. Que o seu fim de ano seja leve.');
+  } else if (now.getMonth() === 0) {
+    $('seasonTitle').textContent = t('Feliz {1}!', year);
+    $('seasonText').textContent = t('Que o ano novo seja leve.');
+  } else {
+    const ms = new Date(year, 0, 1) - now;
+    const days = Math.ceil(ms / 86400000);
+    $('seasonTitle').textContent = t('Feliz Ano Novo!');
+    $('seasonText').textContent = days > 1 ? t('Faltam {1} dias para {2}.', days, year)
+      : t('Falta pouco para {1}: {2}.', year, `${Math.floor(ms / 3600000)} h ${Math.floor(ms / 60000) % 60} min`);
+  }
+}
+$('seasonOff').addEventListener('click', () => save({ season: 'off' }));
+setInterval(applySeason, 30000);
+
 async function save(patch) {
   const r = await api.config.set(patch);
   if (r.ok) { cfg = r.data; paint(); }
@@ -42,6 +92,7 @@ function paint() {
   $('reserveTop').checked = cfg.reserveTop !== false;
   $('artColors').checked = cfg.artColors !== false;
   $('season').checked = cfg.season !== 'off';
+  applySeason();
   $('hideFullscreen').checked = cfg.hideFullscreen !== false;
   $('pet').checked = cfg.pet !== false;
   $('petRow').classList.toggle('off', cfg.pet === false);

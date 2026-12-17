@@ -1645,6 +1645,7 @@ async function applyConfig(c) {
   const fx = cfg.fx || (cfg.glow === false ? 'off' : 'inside');
   wrap.classList.toggle('fx-in', fx === 'inside' || fx === 'both');
   wrap.classList.toggle('fx-out', fx === 'both');
+  applySeason();
   lastCompactKey = '';
   render();
   if (drag.active || demo.running) return; // no meio de um arrasto ou da demonstração, a posição é deles
@@ -1662,6 +1663,34 @@ async function applyConfig(c) {
 api.config.on(applyConfig);
 api.config.get().then((r) => { if (r.ok) applyConfig(r.data); });
 
+// ---------- Datas especiais (Natal e Ano Novo) ----------
+// Natal: de 1 a 26 de dezembro. Ano Novo: de 27 de dezembro a 2 de janeiro (na virada, fogos sem parar).
+function seasonFor(d) {
+  const m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day <= 26) return 'christmas';
+  if ((m === 12 && day >= 27) || (m === 1 && day <= 2)) return 'newyear';
+  return '';
+}
+let seasonPreview = '';
+let seasonPreviewTimer = 0;
+function applySeason() {
+  const now = new Date();
+  const s = seasonPreview || (cfg.season === 'off' ? '' : seasonFor(now));
+  const root = document.documentElement;
+  if ((root.dataset.season || '') !== s) {
+    if (s) root.dataset.season = s; else delete root.dataset.season;
+    if (api.diag) api.diag('data especial', s || 'nenhuma');
+  }
+  const midnight = now.getMonth() === 0 && now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() < 2;
+  root.classList.toggle('season-party', s === 'newyear' && (midnight || seasonPreview === 'newyear'));
+}
+if (api.onSeason) api.onSeason((k) => {
+  seasonPreview = k === 'christmas' || k === 'newyear' ? k : '';
+  clearTimeout(seasonPreviewTimer);
+  if (seasonPreview) seasonPreviewTimer = setTimeout(() => { seasonPreview = ''; applySeason(); }, 15000);
+  applySeason();
+});
+
 // ---------- Relógio geral ----------
 let lastSec = -1;
 function tick() {
@@ -1673,6 +1702,7 @@ function tick() {
   }
   if (sec !== lastSec) {
     lastSec = sec;
+    applySeason();
     renderCompact();
     timerHeartbeat();
     if (mode === 'expanded' && tab === 'media') renderMedia();

@@ -537,6 +537,7 @@ function petPoll() {
 }
 setTimeout(petPoll, 5000);
 ipcMain.on('island:petDemo', () => sendIsland('pet', { out: true, demo: true }));
+ipcMain.on('season:preview', (_e, k) => { if (['christmas', 'newyear'].includes(k)) sendIsland('season', k); });
 
 // ---------- Assistente de voz ----------
 // Atalho Ctrl + Alt + Espaço (de qualquer lugar): a Ilha escuta. Só fica registrado com o assistente

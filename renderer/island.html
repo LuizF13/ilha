@@ -29,6 +29,9 @@
   <div id="wrap" class="wrap" data-hpos="center">
   <!-- "Ombros" côncavos: aparecem quando a ilha gruda no topo, como uma gota presa na borda -->
   <span class="aura" aria-hidden="true"></span>
+  <!-- Datas especiais (Natal, Ano Novo): luzinhas penduradas embaixo da ilha e fogos. Só aparecem nessas épocas. -->
+  <div class="season-lights" aria-hidden="true"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0,1 Q6.25,8 12.5,1 Q18.75,8 25,1 Q31.25,8 37.5,1 Q43.75,8 50,1 Q56.25,8 62.5,1 Q68.75,8 75,1 Q81.25,8 87.5,1 Q93.75,8 100,1"/></svg><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="season-fw" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
   <!-- Contorno: um traço único em volta do formato exato da ilha (com as curvinhas quando grudada),
        mais uma borda fosca (o mesmo traço, largo e desfocado) por baixo. Desenhado pelo código. -->
   <svg class="contour" id="contour" aria-hidden="true">
@@ -42,6 +45,7 @@
   </svg>
   <span class="shoulder l"></span><span class="shoulder r"></span>
   <div id="island" class="island" data-mode="compact">
+    <div class="season-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <!-- Recolhida: a pílula -->
     <div class="compact" id="compact">
       <div class="c-left" id="cLeft"></div>

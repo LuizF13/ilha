@@ -696,3 +696,99 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .vo-wave { display: flex; align-items: center; gap: 3px; height: 26px; flex: none; }
 .vo-wave i { width: 4px; height: 26px; border-radius: 2px; background: linear-gradient(var(--accent), var(--accent-2)); transform: scaleY(0.18); transition: transform 0.09s linear; }
 .alert.voice:not(.listen):not(.speak) .vo-wave { opacity: 0.35; }
+
+/* ---------- Datas especiais: Natal e Ano Novo ----------
+   Aparecem sozinhas nessas épocas (dá para desligar nas configurações) e somem depois.
+   Tudo desenhado aqui mesmo: luzinhas penduradas embaixo da ilha, neve caindo dentro dela
+   (Natal) ou bolhas douradas subindo e fogos em volta (Ano Novo). */
+.season-lights, .season-fw, .season-sky { display: none; pointer-events: none; }
+:root[data-season] .season-lights, :root[data-season] .season-sky { display: block; }
+:root[data-season="newyear"] .season-fw { display: block; }
+:root[data-season="christmas"] { --accent: #ef4444 !important; --accent-2: #22c55e !important; animation: none !important; }
+:root[data-season="newyear"] { --accent: #facc15 !important; --accent-2: #fde68a !important; animation: none !important; }
+
+.season-lights { position: absolute; left: 20px; right: 20px; top: calc(100% - 2px); height: 16px; z-index: 3; }
+.season-lights svg { position: absolute; left: 0; top: 0; width: 100%; height: 10px; overflow: visible; }
+.season-lights path { fill: none; stroke: #1f3b2a; stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+:root[data-season="newyear"] .season-lights path { stroke: #6b5a1e; }
+.season-lights i {
+  --c: #ef4444;
+  position: absolute; top: 4px; width: 6px; height: 8px; margin-left: -3px;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: radial-gradient(circle at 40% 35%, #fff 0 12%, var(--c) 45%);
+  box-shadow: 0 0 5px 1px var(--c);
+  animation: season-blink 1.8s ease-in-out infinite alternate;
+}
+.season-lights i::before { content: ""; position: absolute; left: 1.5px; top: -2px; width: 3px; height: 2.5px; border-radius: 1px; background: #2b2b2b; }
+.season-lights i:nth-child(2) { left: 6.25%; --c: #ef4444; animation-delay: 0s; }
+.season-lights i:nth-child(3) { left: 18.75%; --c: #22c55e; animation-delay: -0.9s; }
+.season-lights i:nth-child(4) { left: 31.25%; --c: #facc15; animation-delay: -0.4s; }
+.season-lights i:nth-child(5) { left: 43.75%; --c: #3b82f6; animation-delay: -1.3s; }
+.season-lights i:nth-child(6) { left: 56.25%; --c: #ef4444; animation-delay: -0.7s; }
+.season-lights i:nth-child(7) { left: 68.75%; --c: #22c55e; animation-delay: -1.6s; }
+.season-lights i:nth-child(8) { left: 81.25%; --c: #facc15; animation-delay: -0.2s; }
+.season-lights i:nth-child(9) { left: 93.75%; --c: #3b82f6; animation-delay: -1.1s; }
+:root[data-season="newyear"] .season-lights i:nth-child(odd) { --c: #facc15; }
+:root[data-season="newyear"] .season-lights i:nth-child(even) { --c: #fff4c2; }
+@keyframes season-blink { from { opacity: 0.35; box-shadow: 0 0 2px 0 var(--c); } to { opacity: 1; box-shadow: 0 0 7px 1.5px var(--c); } }
+
+/* Dentro da ilha, atrás do conteúdo: neve (Natal) ou bolhas douradas subindo (Ano Novo). */
+.season-sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.season-sky i {
+  position: absolute; top: -6px; width: 3px; height: 3px; border-radius: 50%;
+  background: #fff; opacity: 0;
+  animation: season-snow 7s linear infinite;
+}
+.season-sky i:nth-child(1) { left: 6%; animation-delay: 0s; }
+.season-sky i:nth-child(2) { left: 15%; animation-delay: -3.1s; width: 2px; height: 2px; animation-duration: 8.5s; }
+.season-sky i:nth-child(3) { left: 26%; animation-delay: -5.4s; }
+.season-sky i:nth-child(4) { left: 37%; animation-delay: -1.7s; width: 2px; height: 2px; animation-duration: 9s; }
+.season-sky i:nth-child(5) { left: 48%; animation-delay: -4.2s; width: 4px; height: 4px; animation-duration: 6.5s; }
+.season-sky i:nth-child(6) { left: 59%; animation-delay: -0.8s; }
+.season-sky i:nth-child(7) { left: 68%; animation-delay: -6.1s; width: 2px; height: 2px; animation-duration: 8s; }
+.season-sky i:nth-child(8) { left: 78%; animation-delay: -2.6s; }
+.season-sky i:nth-child(9) { left: 87%; animation-delay: -4.9s; width: 2px; height: 2px; animation-duration: 9.5s; }
+.season-sky i:nth-child(10) { left: 95%; animation-delay: -3.6s; width: 4px; height: 4px; animation-duration: 7.5s; }
+@keyframes season-snow {
+  0% { top: -6px; transform: translateX(0); opacity: 0; }
+  12% { opacity: 0.5; }
+  50% { transform: translateX(5px); }
+  88% { opacity: 0.45; }
+  100% { top: 100%; transform: translateX(-2px); opacity: 0; }
+}
+:root[data-season="newyear"] .season-sky i { background: #fde68a; box-shadow: 0 0 3px #facc15; animation-name: season-bubble; }
+@keyframes season-bubble {
+  0% { top: 100%; transform: translateX(0); opacity: 0; }
+  15% { opacity: 0.55; }
+  50% { transform: translateX(-3px); }
+  85% { opacity: 0.4; }
+  100% { top: -6px; transform: translateX(2px); opacity: 0; }
+}
+
+/* Fogos do Ano Novo em volta da ilha (de vez em quando; na virada, sem parar). */
+.season-fw { position: absolute; inset: 0; z-index: 0; }
+.season-fw b {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; color: #facc15;
+  box-shadow: 16px 0 currentColor, 11px 11px #f472b6, 0 16px currentColor, -11px 11px #67e8f9,
+              -16px 0 currentColor, -11px -11px #f472b6, 0 -16px currentColor, 11px -11px #67e8f9;
+  opacity: 0; transform: scale(0.1);
+  animation: season-fw 5.6s ease-out infinite;
+}
+.season-fw b:nth-child(1) { left: -26px; top: 45%; }
+.season-fw b:nth-child(2) { right: -26px; top: 30%; animation-delay: 1.4s; color: #fde68a; }
+.season-fw b:nth-child(3) { left: 22%; top: calc(100% + 24px); animation-delay: 2.8s; color: #fb7185; }
+.season-fw b:nth-child(4) { right: 24%; top: calc(100% + 28px); animation-delay: 4.2s; color: #a5f3fc; }
+@keyframes season-fw {
+  0% { opacity: 0; transform: scale(0.1); }
+  3% { opacity: 1; }
+  20% { opacity: 0; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+:root.season-party .season-fw b { animation-duration: 1.5s; }
+
+/* Escondida (jogo em tela cheia) ou quem prefere menos movimento: tudo parado. */
+.wrap.away .season-lights i, .wrap.away .season-sky i, .wrap.away .season-fw b { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .season-lights i, .season-sky i, .season-fw b { animation: none; }
+  .season-lights i { opacity: 0.9; }
+}

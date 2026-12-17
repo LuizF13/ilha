@@ -41,6 +41,7 @@ function paint() {
   document.querySelectorAll('#fx button').forEach((b) => b.classList.toggle('active', b.dataset.v === fx));
   $('reserveTop').checked = cfg.reserveTop !== false;
   $('artColors').checked = cfg.artColors !== false;
+  $('season').checked = cfg.season !== 'off';
   $('hideFullscreen').checked = cfg.hideFullscreen !== false;
   $('pet').checked = cfg.pet !== false;
   $('petRow').classList.toggle('off', cfg.pet === false);
@@ -232,6 +233,9 @@ $('timerSound').addEventListener('change', (e) => save({ timerSound: e.target.ch
 $('fx').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ fx: b.dataset.v }); });
 $('reserveTop').addEventListener('change', (e) => save({ reserveTop: e.target.checked }));
 $('artColors').addEventListener('change', (e) => save({ artColors: e.target.checked }));
+$('season').addEventListener('change', (e) => save({ season: e.target.checked ? 'auto' : 'off' }));
+$('seasonXmas').addEventListener('click', () => api.seasonPreview('christmas'));
+$('seasonNewYear').addEventListener('click', () => api.seasonPreview('newyear'));
 $('hideFullscreen').addEventListener('change', (e) => save({ hideFullscreen: e.target.checked }));
 $('theme').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ theme: b.dataset.v }); });
 $('appearance').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ appearance: b.dataset.v }); });

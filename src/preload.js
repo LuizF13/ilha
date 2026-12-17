@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('ilha', {
   onAway: (fn) => on('away', fn),
   onPet: (fn) => on('pet', fn),
   petDemo: () => ipcRenderer.send('island:petDemo'),
+  seasonPreview: (k) => ipcRenderer.send('season:preview', k),
+  onSeason: (fn) => on('season', fn),
   support: {
     get: () => invoke('support:get'),
     open: (url) => invoke('support:open', url),

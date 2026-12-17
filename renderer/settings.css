@@ -193,3 +193,4 @@ body.dark .brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .flag.active { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 600; }
 .flag .fl { width: 24px; height: 16px; border-radius: 3px; overflow: hidden; display: block; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
 .flag .fl svg { width: 100%; height: 100%; display: block; }
+.btns { display: flex; gap: 6px; flex: none; }

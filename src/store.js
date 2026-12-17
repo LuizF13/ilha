@@ -23,6 +23,7 @@ const DEFAULTS = {
   autoStartAsked: false,
   lang: 'auto',        // idioma: 'auto' (o do Windows) ou pt-BR, en, es, fr, de, it
   pet: true,           // bichinho que sai da ilha quando você fica um tempo sem mexer no PC
+  season: 'auto',     // datas especiais (Natal, Ano Novo): auto ou off
   petAfter: 3          // minutos sem mexer até ele sair: 1, 3, 5 ou 10
 };
 const SCALES = [0.9, 1, 1.15];
@@ -58,6 +59,7 @@ function setConfig(patch) {
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
   for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet']) if (k in patch) next[k] = !!patch[k];
   if ('lang' in patch && ['auto', 'pt-BR', 'en', 'es', 'fr', 'de', 'it'].includes(patch.lang)) next.lang = patch.lang;
+  if ('season' in patch && ['auto', 'off'].includes(patch.season)) next.season = patch.season;
   if ('petAfter' in patch && [1, 3, 5, 10].includes(Number(patch.petAfter))) next.petAfter = Number(patch.petAfter);
   cfg = next;
   write('config.json', cfg);

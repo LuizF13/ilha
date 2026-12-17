@@ -929,14 +929,22 @@ function drawNeck() {
   const t = Math.max(0, Math.min(1, 1 - gap / G0));
   const k = liquid.strength;
   wrap.classList.toggle('attached', k > 0.05 && gap >= 0.6 && t > 0);
-  if (gap < 0.6 || t <= 0 || k <= 0.01) { neck.setAttribute('d', ''); return; }
+  // Ainda encostada no topo e presa pela água: a borda continua "sentada" (com as curvinhas).
+  const seated = k > 0.05 && gap < 0.6;
+  if (seated !== liquid.seated) { liquid.seated = seated; wakeContour(120); }
+  const hadGeom = !!liquid.geom;
+  liquid.geom = null;
+  if (gap < 0.6 || t <= 0 || k <= 0.01) { neck.setAttribute('d', ''); if (hadGeom) wakeContour(120); return; }
   const W = r.width;
   const cx = r.left + W / 2;
   const waist = Math.max(0, W * 0.6 * Math.pow(t, 2.1) * k);
-  if (waist < 0.8) { neck.setAttribute('d', ''); return; }
+  if (waist < 0.8) { neck.setAttribute('d', ''); if (hadGeom) wakeContour(120); return; }
   const topW = waist + (gap * 1.5 + 12 * t) * k;           // abre na borda, como a superfície da água
   const botW = Math.min(W - 26, waist + (22 * t + 6) * k);  // abre de leve ao encontrar a ilha
   const h = gap + 3;
+  // A borda colorida acompanha a ponte (sobe pelos lados da água até o topo), não só a pílula.
+  liquid.geom = { cx, topW, waist, botW, h, top: r.top };
+  wakeContour(120);
   const L = (x) => (cx - x / 2).toFixed(2);
   const R = (x) => (cx + x / 2).toFixed(2);
   neck.setAttribute('d',
@@ -948,7 +956,7 @@ function drawNeck() {
 function liquidLoop() {
   drawNeck();
   if (liquid.attach || liquid.strength > 0.01 || performance.now() < liquid.until) liquid.raf = requestAnimationFrame(liquidLoop);
-  else { liquid.raf = 0; neck.setAttribute('d', ''); wrap.classList.remove('attached'); }
+  else { liquid.raf = 0; neck.setAttribute('d', ''); wrap.classList.remove('attached'); liquid.geom = null; liquid.seated = false; wakeContour(120); }
 }
 function wakeLiquid(ms = 700) {
   liquid.until = performance.now() + ms;
@@ -1038,10 +1046,29 @@ function contourPath() {
   const h = wrap.offsetHeight;
   if (!w || !h) return '';
   const cs = getComputedStyle(island);
-  const docked = wrap.classList.contains('docked');
+  const docked = wrap.classList.contains('docked') || liquid.seated;
   const r = Math.min(parseFloat(cs.borderBottomLeftRadius) || 18, h / 2, w / 2);
   const o = 12; // o SVG começa 12 px à esquerda da ilha (espaço dos ombros)
   const L = o + 0.4, R = o + w - 0.4, B = h - 0.4;
+  const g = liquid.geom;
+  if (g && !docked) {
+    // Presa pela ponte de água: o traço desce por um lado da ponte, contorna a pílula e sobe pelo
+    // outro lado (sem linha no teto), como uma coisa só.
+    const wr = wrap.getBoundingClientRect();
+    const X = (x) => (x - wr.left + o).toFixed(2);
+    const Y = (y) => (y - wr.top).toFixed(2);
+    const NL = (x) => g.cx - x / 2, NR = (x) => g.cx + x / 2;
+    const mid = g.topW * 0.55 + g.waist * 0.45;
+    const T = 0.4;
+    const rt = Math.min(parseFloat(cs.borderTopLeftRadius) || r, h / 2, w / 2);
+    const jl = Math.max(L + rt, Math.min(+X(NL(g.botW)), R - rt)), jr = Math.max(L + rt, Math.min(+X(NR(g.botW)), R - rt));
+    return `M ${X(NL(g.topW))} ${Y(0)} C ${X(NL(mid))} ${Y(0)} ${X(NL(g.waist))} ${Y(g.h * 0.22)} ${X(NL(g.waist))} ${Y(g.h * 0.5)} ` +
+      `C ${X(NL(g.waist))} ${Y(g.h * 0.78)} ${jl} ${Y(g.top * 0.8)} ${jl} ${T} ` +
+      `L ${L + rt} ${T} A ${rt} ${rt} 0 0 0 ${L} ${T + rt} L ${L} ${B - r} A ${r} ${r} 0 0 0 ${L + r} ${B} ` +
+      `L ${R - r} ${B} A ${r} ${r} 0 0 0 ${R} ${B - r} L ${R} ${T + rt} A ${rt} ${rt} 0 0 0 ${R - rt} ${T} L ${jr} ${T} ` +
+      `C ${jr} ${Y(g.top * 0.8)} ${X(NR(g.waist))} ${Y(g.h * 0.78)} ${X(NR(g.waist))} ${Y(g.h * 0.5)} ` +
+      `C ${X(NR(g.waist))} ${Y(g.h * 0.22)} ${X(NR(mid))} ${Y(0)} ${X(NR(g.topW))} ${Y(0)}`;
+  }
   if (docked) {
     const S = 12; // raio das curvinhas dos ombros
     return `M ${o - S} 0 A ${S} ${S} 0 0 1 ${L} ${S} L ${L} ${B - r} A ${r} ${r} 0 0 0 ${L + r} ${B} L ${R - r} ${B} A ${r} ${r} 0 0 0 ${R} ${B - r} L ${R} ${S} A ${S} ${S} 0 0 1 ${o + w + S} 0`;

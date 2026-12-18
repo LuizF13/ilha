@@ -16,7 +16,7 @@ const DEFAULTS = {
   glow: true,          // (antigo) brilho ligado/desligado
   fx: 'inside',
   artColors: true,     // usa as cores da capa da música (ou do ícone do app) no efeito        // efeito quando ativa: 'inside' (dentro da ilha), 'both' (dentro e fora) ou 'off'
-  appearance: 'light', // janela de configurações: light, dark ou system
+  appearance: 'light', // janela de configurações: light, dark, system ou neon
   reserveTop: true,    // reserva a faixa do topo: janelas maximizadas ficam abaixo da ilha
   hideFullscreen: true, // some em jogos e apps em tela cheia    // toque suave quando o timer acaba (o único som da Ilha)
   winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
@@ -49,9 +49,9 @@ function config() {
 function setConfig(patch) {
   const next = { ...config() };
   if ('scale' in patch && SCALES.includes(Number(patch.scale))) next.scale = Number(patch.scale);
-  if ('theme' in patch && ['blue', 'mono', 'purple', 'green', 'orange', 'pink', 'rainbow'].includes(patch.theme)) next.theme = patch.theme;
+  if ('theme' in patch && ['blue', 'mono', 'purple', 'green', 'orange', 'pink', 'rainbow', 'neon'].includes(patch.theme)) next.theme = patch.theme;
   if ('fx' in patch && ['inside', 'both', 'off'].includes(patch.fx)) next.fx = patch.fx;
-  if ('appearance' in patch && ['light', 'dark', 'system'].includes(patch.appearance)) next.appearance = patch.appearance;
+  if ('appearance' in patch && ['light', 'dark', 'system', 'neon'].includes(patch.appearance)) next.appearance = patch.appearance;
   if ('winButtons' in patch && (patch.winButtons === 'mac' || patch.winButtons === 'windows')) next.winButtons = patch.winButtons;
   if ('hpos' in patch && ['left', 'center', 'right'].includes(patch.hpos)) next.hpos = patch.hpos;
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;

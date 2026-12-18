@@ -253,3 +253,29 @@ body[data-season="newyear"] .season-banner { background: linear-gradient(120deg,
 .season-banner .sb-off:hover { background: rgba(255, 255, 255, 0.26); }
 
 @media (prefers-reduced-motion: reduce) { .season-garland i { animation: none; } .season-snow { display: none !important; } }
+
+/* ---------- Tema Neon (noite de verão em Miami): rosa, laranja, roxo e ciano ---------- */
+.swatches [data-v="neon"] { background: linear-gradient(135deg, #ff3d8b, #ff9a3c 50%, #7c3aed); }
+body.neon {
+  --canvas: #0d0618; --paper: #1a0f2e; --surface-alt: #231540;
+  --ink: #fff1f8; --ink-soft: #f5e1f0; --mid: #b9a2d1; --hair: #33204f;
+  --neon-pink: #ff3d8b; --neon-orange: #ff9a3c; --neon-purple: #7c3aed;
+  --shadow-card: 0 0 0 1px rgba(255, 61, 139, 0.16), 0 6px 24px rgba(124, 58, 237, 0.2);
+  background:
+    radial-gradient(700px 380px at 90% 110%, rgba(255, 154, 60, 0.22), transparent 60%),
+    radial-gradient(600px 360px at 0% 100%, rgba(255, 61, 139, 0.2), transparent 60%),
+    radial-gradient(600px 320px at 60% -10%, rgba(124, 58, 237, 0.28), transparent 60%),
+    rgba(13, 6, 24, 0.94);
+}
+body.neon .switch .track { background: #3a2758; }
+body.neon .switch input:checked + .track { background: linear-gradient(90deg, var(--neon-pink), var(--neon-purple)); }
+body.neon .switch input:checked + .track::after { background: #fff; }
+body.neon .btn.primary { background: linear-gradient(100deg, var(--neon-pink), var(--neon-orange)); color: #fff; box-shadow: 0 4px 16px rgba(255, 61, 139, 0.35); }
+body.neon .btn.primary:hover { background: linear-gradient(100deg, #ff5a9e, #ffad5c); }
+body.neon .seg { background: #140a25; }
+body.neon .seg button.active { background: linear-gradient(100deg, rgba(255, 61, 139, 0.9), rgba(255, 154, 60, 0.9)); color: #fff; }
+body.neon .brand strong { background: linear-gradient(90deg, #ff3d8b, #ff9a3c 60%, #ffd36e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.neon .card h2 { color: #ffd6e8; }
+body.neon .label > i[data-icon] { color: var(--neon-pink); }
+body.neon input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--neon-pink) var(--p, 20%), #3a2758 var(--p, 20%)); }
+body.neon .swatches button.active { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--neon-pink); }

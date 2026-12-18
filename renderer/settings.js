@@ -299,12 +299,13 @@ $('seasonXmas').addEventListener('click', () => api.seasonPreview('christmas'));
 $('seasonNewYear').addEventListener('click', () => api.seasonPreview('newyear'));
 $('hideFullscreen').addEventListener('change', (e) => save({ hideFullscreen: e.target.checked }));
 $('theme').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ theme: b.dataset.v }); });
-$('appearance').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ appearance: b.dataset.v }); });
+$('appearance').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save(b.dataset.v === 'neon' ? { appearance: 'neon', theme: 'neon' } : { appearance: b.dataset.v }); });
 // Modo escuro: claro, escuro ou igual ao Windows.
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 function applyAppearance() {
   const a = cfg.appearance || 'light';
-  document.body.classList.toggle('dark', a === 'dark' || (a === 'system' && darkQuery.matches));
+  document.body.classList.toggle('dark', a === 'dark' || a === 'neon' || (a === 'system' && darkQuery.matches));
+  document.body.classList.toggle('neon', a === 'neon');
 }
 darkQuery.addEventListener('change', applyAppearance);
 $('hoverExpand').addEventListener('change', (e) => save({ hoverExpand: e.target.checked }));

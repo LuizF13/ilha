@@ -792,3 +792,7 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
   .season-lights i, .season-sky i, .season-fw b { animation: none; }
   .season-lights i { opacity: 0.9; }
 }
+
+/* Neon (noite de verão em Miami): rosa e laranja, com o loader roxo. */
+:root[data-theme="neon"] { --accent: #ff3d8b; --accent-2: #ff9a3c; }
+:root[data-theme="neon"] .ilha-loader { --color-one: #ff9a3c; --color-two: #7c3aed; --color-three: #ff9a3c80; --color-four: #7c3aed80; --color-five: #ff3d8b40; }

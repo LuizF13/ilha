@@ -1,7 +1,7 @@
 // Assistente de voz na ilha: Ctrl + Alt + Espaço (ou "Testar" nas configurações) → a ilha abre um
 // cartão com o bichinho ouvindo. Para de gravar sozinho quando você para de falar. O áudio vai para o
 // Gemini (com a chave do usuário), a resposta aparece escrita, é falada com voz natural e, se for um
-// pedido, a ilha faz: música, timer, anotar, abrir programa ou site.
+// pedido, a ilha faz: música, timer, anotar, abrir programa ou site, ligar/desligar funções da Ilha.
 // O microfone só fica ligado enquanto o cartão diz "Ouvindo".
 (function () {
   const A = window.ilha.assistant;
@@ -157,6 +157,25 @@
       } else if (c.name === 'open_website') {
         const r = await A.openSite(a.url);
         if (!r.ok) return 'Não consegui abrir esse site.';
+      } else if (c.name === 'change_setting') {
+        const on = a.on === true || a.on === 'true';
+        const plain = { weather: 'weather', pet: 'pet', twin: 'twin', dodge: 'dodge', game_summary: 'gameSummary', timer_sound: 'timerSound', hover_expand: 'hoverExpand', show_seconds: 'showSeconds', hide_fullscreen: 'hideFullscreen', reserve_top: 'reserveTop', art_colors: 'artColors', auto_start: 'autoStart' };
+        let r;
+        if (plain[a.setting]) r = await api.config.set({ [plain[a.setting]]: on });
+        else if (a.setting === 'effects') r = await api.config.set({ fx: on ? 'inside' : 'off' });
+        else if (a.setting === 'season') r = await api.config.set({ season: on ? 'auto' : 'off' });
+        else if (a.setting === 'wake_word') r = await A.set({ wake: on });
+        else if (a.setting === 'voice_reply') r = await A.set({ talk: on });
+        else return 'Não conheço essa configuração.';
+        if (!r || !r.ok) return 'Não consegui fazer isso agora.';
+      } else if (c.name === 'set_theme') {
+        const r = await api.config.set({ theme: String(a.theme || '') });
+        if (!r || !r.ok) return 'Não consegui fazer isso agora.';
+      } else if (c.name === 'set_weather_city') {
+        const city = String(a.city || '').trim();
+        if (!city) return 'Não entendi a cidade.';
+        const r = await api.config.set({ city, weather: true });
+        if (!r || !r.ok) return 'Não consegui fazer isso agora.';
       }
     } catch { return 'Não consegui fazer isso agora.'; }
     return '';

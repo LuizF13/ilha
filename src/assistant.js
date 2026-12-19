@@ -97,7 +97,10 @@ const TOOLS = [{
     { name: 'stop_timer', description: 'Cancela o timer que está correndo.' },
     { name: 'add_note', description: 'Anota um texto nas notas da Ilha.', parameters: { type: 'OBJECT', properties: { text: { type: 'STRING' } }, required: ['text'] } },
     { name: 'open_app', description: 'Abre um programa instalado no PC pelo nome (ex.: Discord, Spotify, Bloco de Notas).', parameters: { type: 'OBJECT', properties: { name: { type: 'STRING' } }, required: ['name'] } },
-    { name: 'open_website', description: 'Abre um site no navegador.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'Endereço completo com https://' } }, required: ['url'] } }
+    { name: 'open_website', description: 'Abre um site no navegador.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'Endereço completo com https://' } }, required: ['url'] } },
+    { name: 'change_setting', description: 'Liga ou desliga uma função/configuração da própria Ilha. weather = clima/tempo (chuva, sol) na ilha; pet = bichinho que sai quando o PC fica parado; twin = ilha dividida em duas gotas (música + timer); dodge = ilha desviando do mouse; game_summary = resumo de quanto tempo jogou; timer_sound = som do timer; hover_expand = abrir ao passar o mouse; show_seconds = segundos no relógio; hide_fullscreen = sumir em jogos/tela cheia; reserve_top = reservar o topo da tela; effects = brilho/efeito colorido; art_colors = cores da capa da música; season = tema de datas especiais (Natal); auto_start = abrir junto com o Windows; wake_word = chamar o assistente pelo nome; voice_reply = responder com voz.', parameters: { type: 'OBJECT', properties: { setting: { type: 'STRING', enum: ['weather', 'pet', 'twin', 'dodge', 'game_summary', 'timer_sound', 'hover_expand', 'show_seconds', 'hide_fullscreen', 'reserve_top', 'effects', 'art_colors', 'season', 'auto_start', 'wake_word', 'voice_reply'] }, on: { type: 'BOOLEAN', description: 'true para ligar, false para desligar.' } }, required: ['setting', 'on'] } },
+    { name: 'set_theme', description: 'Muda a cor da Ilha.', parameters: { type: 'OBJECT', properties: { theme: { type: 'STRING', enum: ['blue', 'mono', 'purple', 'green', 'orange', 'pink', 'rainbow', 'neon'] } }, required: ['theme'] } },
+    { name: 'set_weather_city', description: 'Muda a cidade usada para o clima na Ilha (e liga o clima).', parameters: { type: 'OBJECT', properties: { city: { type: 'STRING' } }, required: ['city'] } }
   ]
 }];
 function systemText(name, langName) {
@@ -105,7 +108,7 @@ function systemText(name, langName) {
   return `Você é ${name}, o bichinho assistente da Ilha (um app para Windows). Responda SEMPRE em ${langName || 'português do Brasil'}, de um jeito simpático, leve e bem curto (no máximo 2 frases), porque sua resposta vai ser falada em voz alta.
 Agora é ${now}.
 Você recebe o áudio do que a pessoa falou. Comece SEMPRE sua resposta escrevendo entre colchetes o que a pessoa disse, por exemplo: [toca a próxima música] e depois a sua resposta.
-Quando a pessoa pedir algo que suas funções fazem (música, timer, anotar, abrir programa ou site), chame a função e diga numa frase curta o que fez.
+Quando a pessoa pedir algo que suas funções fazem (música, timer, anotar, abrir programa ou site, ligar/desligar funções da Ilha como o clima, o bichinho ou o som do timer, mudar a cor ou a cidade do clima), chame a função e diga numa frase curta o que fez.
 O áudio pode começar com o seu nome (${name}) — isso só é a pessoa te chamando; responda ao resto.
 Se não entender o áudio, peça para repetir. Não invente que fez coisas que suas funções não fazem.`;
 }
@@ -114,6 +117,7 @@ let history = []; // últimas trocas (só texto), para ele lembrar do assunto
 async function ask(wavB64, langName) {
   if (FAKE) {
     await new Promise((r) => setTimeout(r, 900));
+    if (process.env.ILHA_FAKE_AI === 'setting') return { heard: 'desliga o clima', text: 'Pronto, desliguei o clima da ilha.', calls: [{ name: 'change_setting', args: { setting: 'weather', on: false } }] };
     return { heard: 'liga um timer de 10 segundos', text: 'Pronto! Timer de 10 segundos ligado.', calls: [{ name: 'set_timer', args: { seconds: 10 } }] };
   }
   const key = getKey();

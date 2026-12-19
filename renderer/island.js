@@ -1430,9 +1430,9 @@ function renderCompact() {
   } else {
     left = s ? brandIcon(s.id) : icon('clock');
     center = `<span id="cClock">${clockText()}</span>`;
-    const temp = wxNow && wxNow.temp != null && !shelf.length ? `<span class="c-wx">${wxNow.temp}°</span>` : '';
+    const temp = wxNow && wxNow.temp != null && !shelf.length ? `<span class="c-wx"><img src="weather/${wxIcon(wxNow)}.svg" alt="">${wxNow.temp}°</span>` : '';
     right = shelf.length ? `<span class="c-count">${icon('shelfBold')}${shelf.length}</span>` : temp;
-    w = (cfg.showSeconds ? 170 : 150) + (shelf.length || temp ? 34 : 0);
+    w = (cfg.showSeconds ? 170 : 150) + (shelf.length ? 34 : temp ? 58 : 0);
     key = `idle|${s && s.id}|${cfg.showSeconds}|${shelf.length}|${temp}`;
   }
 
@@ -1477,12 +1477,16 @@ function setTwin(on, kind, text) {
   }
   if (on === twinShown) return;
   twinShown = on;
-  t.classList.remove('splitting', 'merging');
-  void t.offsetWidth;
+  // A "sombra de água" por baixo (filtro metaball) segue a gota: assim as duas parecem uma coisa só
+  // que se divide, igual à ponte de água de quando a ilha gruda e solta do topo.
+  wrap.style.setProperty('--twin-w', ($('twinBody').offsetWidth || 90) + 'px');
+  wrap.classList.remove('twin-split', 'twin-merge');
+  void wrap.offsetWidth;
+  wrap.classList.add('twin-anim', on ? 'twin-split' : 'twin-merge');
+  wrap.classList.toggle('twin-on', on);
   t.classList.toggle('on', on);
-  t.classList.add(on ? 'splitting' : 'merging');
   clearTimeout(twinTm);
-  twinTm = setTimeout(() => { t.classList.remove('splitting', 'merging'); if (!twinShown) twinKind = ''; sendHit(true); }, 800);
+  twinTm = setTimeout(() => { wrap.classList.remove('twin-anim', 'twin-split', 'twin-merge'); if (!twinShown) twinKind = ''; sendHit(true); }, 1000);
   if (api.diag) api.diag('duas gotas', on ? 'separou' : 'juntou');
   sendHit(true);
 }
@@ -1547,10 +1551,21 @@ function wxKind(w) {
   const c = w.code;
   if (c >= 95) return 'storm';
   if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
-  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if (c >= 51 && c <= 57) return 'drizzle';
+  if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
   if (c === 45 || c === 48) return 'fog';
-  if (c <= 2) return w.day ? 'sun' : 'night';
+  if (c === 0) return w.day ? 'sun' : 'night';
+  if (c <= 2) return 'partly';
   return 'cloud';
+}
+// Ícone animado de cada clima (Meteocons, de Bas Milius, licença MIT: renderer/weather/).
+function wxIcon(w) {
+  const k = wxKind(w);
+  const day = !w || w.day !== false;
+  return {
+    sun: 'clear-day', night: 'clear-night', partly: day ? 'partly-cloudy-day' : 'partly-cloudy-night', cloud: 'overcast',
+    fog: 'fog', drizzle: 'drizzle', rain: 'rain', storm: 'thunderstorms-rain', snow: 'snow'
+  }[k] || 'cloudy';
 }
 // Gotas, flocos e estrelas em lugares e tempos diferentes (sorteados uma vez).
 $('wx').querySelectorAll('i').forEach((el, i) => {
@@ -1562,6 +1577,7 @@ $('wx').querySelectorAll('i').forEach((el, i) => {
 function applyWeather(w) {
   wxNow = w && !w.error ? w : null;
   const k = wxKind(wxNow);
+  island.dataset.wxday = wxNow && wxNow.day === false ? 'night' : 'day';
   if ((island.dataset.wx || '') !== k) { if (k) island.dataset.wx = k; else delete island.dataset.wx; if (api.diag) api.diag('clima', k || 'desligado', wxNow ? wxNow.temp + '°' : ''); }
   lastCompactKey = '';
   renderCompact();

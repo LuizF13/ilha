@@ -8,6 +8,9 @@
 </head>
 <body>
   <svg class="liquid" aria-hidden="true"><path id="neck" d=""/></svg>
+  <!-- Filtro de "água" (metaball): borra e corta de novo, então duas formas pretas perto uma da outra
+       viram uma gota só, com uma ponte que estica e arrebenta. Usado quando a ilha se divide em duas gotas. -->
+  <svg class="goo-defs" width="0" height="0" aria-hidden="true"><filter id="ilhaGoo" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></svg>
   <!-- Abertura: AI Loader.
        From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/young-walrus-64
        MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
@@ -29,6 +32,7 @@
   <div id="wrap" class="wrap" data-hpos="center">
   <!-- "Ombros" côncavos: aparecem quando a ilha gruda no topo, como uma gota presa na borda -->
   <span class="aura" aria-hidden="true"></span>
+  <div class="goo" aria-hidden="true"><i class="goo-a"></i><i class="goo-b"></i></div>
   <!-- Datas especiais (Natal, Ano Novo): luzinhas penduradas embaixo da ilha e fogos. Só aparecem nessas épocas. -->
   <div class="season-lights" aria-hidden="true"><svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0,1 Q6.25,8 12.5,1 Q18.75,8 25,1 Q31.25,8 37.5,1 Q43.75,8 50,1 Q56.25,8 62.5,1 Q68.75,8 75,1 Q81.25,8 87.5,1 Q93.75,8 100,1"/></svg><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="season-fw" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
@@ -47,7 +51,7 @@
   <div id="island" class="island" data-mode="compact">
     <div class="season-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <!-- Clima de verdade: chuva, neve, sol ou estrelas dentro da ilha (Configurações > Diversão). -->
-    <div class="wx" id="wx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="wx-flash"></b></div>
+    <div class="wx" id="wx" aria-hidden="true"><img class="wx-c c1" src="weather/cloudy.svg" alt=""><img class="wx-c c2" src="weather/cloudy.svg" alt=""><img class="wx-c c3" src="weather/cloudy.svg" alt=""><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="wx-flash"></b></div>
     <!-- Recolhida: a pílula -->
     <div class="compact" id="compact">
       <div class="c-left" id="cLeft"></div>
@@ -286,7 +290,7 @@
     </div>
   </div>
   <!-- A segunda gota: com música e timer ao mesmo tempo, o timer sai da ilha e fica do lado. -->
-  <div class="twin" id="twin"><span class="twin-bridge"></span><button class="twin-body" id="twinBody"></button></div>
+  <div class="twin" id="twin"><button class="twin-body" id="twinBody"></button></div>
   </div>
 
   <script src="i18n-data.js"></script>

@@ -312,10 +312,10 @@ $('weather').addEventListener('change', (e) => { save({ weather: e.target.checke
 const saveCity = () => { const v = $('city').value.trim(); if (v !== (cfg.city || '')) { $('wxStatus').textContent = t('Buscando o tempo…'); save({ city: v }); } };
 $('city').addEventListener('change', saveCity);
 $('city').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('city').blur(); } });
-const WX_NAMES = { storm: 'tempestade', snow: 'neve', rain: 'chuva', fog: 'neblina', sun: 'sol', night: 'noite limpa', cloud: 'nublado' };
+const WX_NAMES = { storm: 'tempestade', snow: 'neve', rain: 'chuva', drizzle: 'garoa', fog: 'neblina', sun: 'sol', night: 'noite limpa', partly: 'parcialmente nublado', cloud: 'nublado' };
 function wxLabel(w) {
   const c = w.code;
-  const k = c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c <= 2 ? (w.day ? 'sun' : 'night') : 'cloud';
+  const k = c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 51 && c <= 57 ? 'drizzle' : (c >= 61 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c === 0 ? (w.day ? 'sun' : 'night') : c <= 2 ? 'partly' : 'cloud';
   return t(WX_NAMES[k]);
 }
 function paintWeather(w) {

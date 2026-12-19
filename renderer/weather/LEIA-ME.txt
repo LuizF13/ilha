@@ -1,0 +1,2 @@
+Ícones animados de clima: Meteocons, de Bas Milius (https://github.com/basmilius/weather-icons).
+Licença MIT (veja LICENSE-Meteocons.txt). Versão 2.0.0, estilo "fill", sem alterações.

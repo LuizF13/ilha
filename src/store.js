@@ -21,6 +21,7 @@ const DEFAULTS = {
   hideFullscreen: true, // some em jogos e apps em tela cheia    // toque suave quando o timer acaba (o único som da Ilha)
   winButtons: 'mac',   // botões da janela de configurações: 'mac' (bolinhas) ou 'windows' (à direita)
   autoStartAsked: false,
+  openAtLogin: true,   // abrir junto com o Windows (escolha do usuário; a chave do registro é refeita se sumir)
   lang: 'auto',        // idioma: 'auto' (o do Windows) ou pt-BR, en, es, fr, de, it
   pet: true,           // bichinho que sai da ilha quando você fica um tempo sem mexer no PC
   season: 'auto',     // datas especiais (Natal, Ano Novo): auto ou off
@@ -62,7 +63,7 @@ function setConfig(patch) {
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet', 'gameSummary', 'twin', 'dodge', 'weather']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'openAtLogin', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet', 'gameSummary', 'twin', 'dodge', 'weather']) if (k in patch) next[k] = !!patch[k];
   if ('lang' in patch && ['auto', 'pt-BR', 'en', 'es', 'fr', 'de', 'it'].includes(patch.lang)) next.lang = patch.lang;
   if ('season' in patch && ['auto', 'off'].includes(patch.season)) next.season = patch.season;
   if ('petAfter' in patch && [1, 3, 5, 10].includes(Number(patch.petAfter))) next.petAfter = Number(patch.petAfter);

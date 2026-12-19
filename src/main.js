@@ -313,6 +313,14 @@ function applyAutoStart(on) {
   app.setLoginItemSettings({ openAtLogin: !!on, path: process.execPath, args: [] });
   return true;
 }
+// A cada abertura: se a pessoa quer abrir com o Windows e a chave sumiu (ex.: uma atualização antiga
+// apagava), põe de volta. Se ela desligou pelo Gerenciador de Tarefas, a chave continua lá e não mexemos.
+function healAutoStart(want) {
+  if (!app.isPackaged) return;
+  const on = autoStartOn();
+  if (want && !on) { applyAutoStart(true); diag.log('abrir com o Windows: chave recolocada'); }
+  else if (!want && on) applyAutoStart(false);
+}
 function autoStartOn() {
   if (!app.isPackaged) return false;
   return app.getLoginItemSettings({ path: process.execPath, args: [] }).openAtLogin;
@@ -529,7 +537,7 @@ ipcMain.handle('media:focusApp', safe((_e, name) => media.focusPlayer(String(nam
 
 ipcMain.handle('config:get', safe(() => ({ ...config(), autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() })));
 ipcMain.handle('config:set', safe((_e, patch) => {
-  if (patch && 'autoStart' in patch) { applyAutoStart(patch.autoStart); delete patch.autoStart; }
+  if (patch && 'autoStart' in patch) { applyAutoStart(patch.autoStart); patch.openAtLogin = !!patch.autoStart; delete patch.autoStart; }
   const cfg = store.setConfig(patch || {});
   if (patch && 'lang' in patch) { L.set(cfg.lang); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.setTitle(L.t('Ilha — Configurações')); }
   placeIsland();
@@ -819,7 +827,10 @@ app.whenReady().then(() => {
   L.set(config().lang);
   // Primeira vez no app instalado: já liga "abrir junto com o Windows" (dá para desligar nas configurações).
   const cfg = config();
-  if (app.isPackaged && !cfg.autoStartAsked) { applyAutoStart(true); store.setConfig({ autoStartAsked: true }); }
+  if (app.isPackaged) {
+    try { healAutoStart(cfg.openAtLogin !== false); } catch (e) { diag.log('abrir com o Windows falhou', String(e && e.message)); }
+    if (!cfg.autoStartAsked) store.setConfig({ autoStartAsked: true });
+  }
   diag.log('Ilha abrindo', app.getVersion());
   // Cada passo separado: se um falhar (ex.: o Windows ainda carregando logo depois de ligar o PC),
   // os outros continuam, e o que falhou tenta de novo um pouco depois.

@@ -94,6 +94,12 @@ function paint() {
   $('season').checked = cfg.season !== 'off';
   applySeason();
   $('hideFullscreen').checked = cfg.hideFullscreen !== false;
+  $('gameSummary').checked = cfg.gameSummary !== false;
+  $('twin').checked = cfg.twin !== false;
+  $('dodge').checked = !!cfg.dodge;
+  $('weather').checked = !!cfg.weather;
+  $('cityRow').classList.toggle('off', !cfg.weather);
+  if (document.activeElement !== $('city')) $('city').value = cfg.city || '';
   $('pet').checked = cfg.pet !== false;
   $('petRow').classList.toggle('off', cfg.pet === false);
   document.querySelectorAll('#petAfter button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(cfg.petAfter || 3)));
@@ -298,6 +304,27 @@ $('season').addEventListener('change', (e) => save({ season: e.target.checked ? 
 $('seasonXmas').addEventListener('click', () => api.seasonPreview('christmas'));
 $('seasonNewYear').addEventListener('click', () => api.seasonPreview('newyear'));
 $('hideFullscreen').addEventListener('change', (e) => save({ hideFullscreen: e.target.checked }));
+$('gameSummary').addEventListener('change', (e) => save({ gameSummary: e.target.checked }));
+$('twin').addEventListener('change', (e) => save({ twin: e.target.checked }));
+$('dodge').addEventListener('change', (e) => save({ dodge: e.target.checked }));
+$('weather').addEventListener('change', (e) => { save({ weather: e.target.checked }); if (e.target.checked && !$('city').value) $('city').focus(); });
+// Cidade do clima: salva ao terminar de digitar (Enter ou sair do campo).
+const saveCity = () => { const v = $('city').value.trim(); if (v !== (cfg.city || '')) { $('wxStatus').textContent = t('Buscando o tempo…'); save({ city: v }); } };
+$('city').addEventListener('change', saveCity);
+$('city').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('city').blur(); } });
+const WX_NAMES = { storm: 'tempestade', snow: 'neve', rain: 'chuva', fog: 'neblina', sun: 'sol', night: 'noite limpa', cloud: 'nublado' };
+function wxLabel(w) {
+  const c = w.code;
+  const k = c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) ? 'rain' : c === 45 || c === 48 ? 'fog' : c <= 2 ? (w.day ? 'sun' : 'night') : 'cloud';
+  return t(WX_NAMES[k]);
+}
+function paintWeather(w) {
+  const el = $('wxStatus');
+  if (w && w.error === 'city') el.textContent = t('Não achei essa cidade. Tente só o nome, sem o estado.');
+  else if (w && w.temp != null) el.textContent = t('Agora em {1}: {2}°, {3}.', w.city, w.temp, wxLabel(w));
+  else el.textContent = t('Só o nome da cidade é usado, para buscar o tempo (Open-Meteo). Nada de localização exata.');
+}
+if (api.weather) { api.weather.on(paintWeather); api.weather.get().then((r) => { if (r && r.ok) paintWeather(r.data); }); }
 $('theme').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save({ theme: b.dataset.v }); });
 $('appearance').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) save(b.dataset.v === 'neon' ? { appearance: 'neon', theme: 'neon' } : { appearance: b.dataset.v }); });
 // Modo escuro: claro, escuro ou igual ao Windows.

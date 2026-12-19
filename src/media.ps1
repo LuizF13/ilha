@@ -164,7 +164,10 @@ function Poll-Fullscreen {
   if (-not $fs -and $script:ownHwnd -ne 0) { try { [void][IlhaDesk.Desk]::KeepTop($script:ownHwnd) } catch {} }
   if ($fs -ne $script:lastFs) {
     $script:lastFs = $fs
-    $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + '}'); $out.Flush()
+    # Junto vai o nome do app da frente (ex.: GTA5, chrome), para a ilha saber se foi jogo ou vídeo.
+    $app = ''
+    if ($fs) { try { $fpid = [IlhaDesk.Desk]::ForegroundPid(); if ($fpid) { $app = (Get-Process -Id $fpid -ErrorAction Stop).ProcessName } } catch {} }
+    $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + ',"app":' + (ConvertTo-Json -InputObject ([string]$app) -Compress) + '}'); $out.Flush()
   }
 }
 # Chamar pelo nome (wake.cs): só é carregado quando a pessoa liga essa opção.

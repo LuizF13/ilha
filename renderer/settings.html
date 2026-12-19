@@ -169,6 +169,30 @@
       </div>
     </section>
 
+    <section class="card" id="funCard">
+      <h2>Diversão</h2>
+      <div class="row">
+        <div class="label"><i data-icon="game"></i><div><b>Resumo do jogo</b><span>Ao sair de um jogo depois de um bom tempo, a ilha mostra quanto você jogou e lembra de beber água.</span></div></div>
+        <label class="switch"><input type="checkbox" id="gameSummary"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="timer"></i><div><b>Duas gotas</b><span>Com música e timer ligados juntos, a ilha se divide em duas gotas lado a lado. Quando um acaba, elas se juntam de novo.</span></div></div>
+        <label class="switch"><input type="checkbox" id="twin"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="cursor"></i><div><b>Fugir do mouse</b><span>Brincadeira: se o mouse vem rápido demais, a ilha desvia e depois volta. Chegando devagar, ela fica parada para você clicar.</span></div></div>
+        <label class="switch"><input type="checkbox" id="dodge"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="weather"></i><div><b>Clima na ilha</b><span>Chuva, neve, sol ou estrelas dentro da ilha, conforme o tempo lá fora. Mostra também a temperatura ao lado do relógio.</span></div></div>
+        <label class="switch"><input type="checkbox" id="weather"><span class="track"></span></label>
+      </div>
+      <div class="row" id="cityRow">
+        <div class="label"><i data-icon="place"></i><div><b>Sua cidade</b><span id="wxStatus">Só o nome da cidade é usado, para buscar o tempo (Open-Meteo). Nada de localização exata.</span></div></div>
+        <input type="text" id="city" class="ai-name" maxlength="60" spellcheck="false" placeholder="Ex.: São Paulo">
+      </div>
+    </section>
+
     <section class="card" id="aiCard">
       <h2>Assistente de voz</h2>
       <p class="hint">Aperte Ctrl + Alt + Espaço em qualquer lugar (ou chame pelo nome) e fale: o bichinho entende, responde e faz pedidos (música, timer, anotar, abrir programas e sites). O microfone só liga enquanto ele está ouvindo.</p>

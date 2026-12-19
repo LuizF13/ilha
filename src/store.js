@@ -24,7 +24,12 @@ const DEFAULTS = {
   lang: 'auto',        // idioma: 'auto' (o do Windows) ou pt-BR, en, es, fr, de, it
   pet: true,           // bichinho que sai da ilha quando você fica um tempo sem mexer no PC
   season: 'auto',     // datas especiais (Natal, Ano Novo): auto ou off
-  petAfter: 3          // minutos sem mexer até ele sair: 1, 3, 5 ou 10
+  petAfter: 3,         // minutos sem mexer até ele sair: 1, 3, 5 ou 10
+  gameSummary: true,   // ao sair de um jogo longo, mostra quanto tempo você jogou
+  twin: true,          // música + timer ao mesmo tempo: a ilha se divide em duas gotas
+  dodge: false,        // brincadeira: a ilha desvia quando o mouse vem rápido demais
+  weather: false,      // clima de verdade dentro da ilha (chuva, sol, noite...)
+  city: ''             // cidade do clima (só o nome; nada de localização exata)
 };
 const SCALES = [0.9, 1, 1.15];
 const MIN_FLOAT = 4;   // flutuando, fica pelo menos um pouquinho longe da borda
@@ -57,10 +62,11 @@ function setConfig(patch) {
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet', 'gameSummary', 'twin', 'dodge', 'weather']) if (k in patch) next[k] = !!patch[k];
   if ('lang' in patch && ['auto', 'pt-BR', 'en', 'es', 'fr', 'de', 'it'].includes(patch.lang)) next.lang = patch.lang;
   if ('season' in patch && ['auto', 'off'].includes(patch.season)) next.season = patch.season;
   if ('petAfter' in patch && [1, 3, 5, 10].includes(Number(patch.petAfter))) next.petAfter = Number(patch.petAfter);
+  if ('city' in patch && typeof patch.city === 'string') next.city = patch.city.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
   cfg = next;
   write('config.json', cfg);
   return cfg;

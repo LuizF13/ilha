@@ -38,6 +38,14 @@ namespace IlhaDesk {
     static void Dpi() { if (!dpi) { try { SetProcessDPIAware(); } catch { } dpi = true; } }
 
     // O app da frente ocupa o monitor inteiro? (Área de trabalho e barra de tarefas não contam.)
+    [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint PidOf(IntPtr h, out uint pid);
+    // Id do processo da janela da frente (para saber se a tela cheia é um jogo ou um vídeo).
+    public static uint ForegroundPid() {
+      uint pid = 0;
+      try { PidOf(GetForegroundWindow(), out pid); } catch {}
+      return pid;
+    }
+
     public static bool Fullscreen(long ownHwnd) {
       Dpi();
       try {

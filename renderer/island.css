@@ -796,3 +796,68 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 /* Neon (noite de verão em Miami): rosa e laranja, com o loader roxo. */
 :root[data-theme="neon"] { --accent: #ff3d8b; --accent-2: #ff9a3c; }
 :root[data-theme="neon"] .ilha-loader { --color-one: #ff9a3c; --color-two: #7c3aed; --color-three: #ff9a3c80; --color-four: #7c3aed80; --color-five: #ff3d8b40; }
+
+/* ---------- Resumo do jogo ---------- */
+.gamecard { width: 440px; height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; }
+.island:not([data-mode="game"]) .gamecard { opacity: 0; filter: blur(6px); transform: translateX(-50%) scale(0.9); pointer-events: none; transition-duration: 0.1s, 0.15s, 0.3s; }
+.island[data-mode="game"] .gamecard { transition-delay: 0.1s; }
+.gm-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.gm-icon i[data-icon] { width: 22px; height: 22px; }
+.island[data-mode="game"] .gm-icon i { animation: gm-wiggle 1.6s ease-in-out infinite; }
+@keyframes gm-wiggle { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-12deg); } 80% { transform: rotate(10deg); } 90% { transform: rotate(-6deg); } }
+.compact, .expanded, .alert, .gamecard { position: absolute; top: 0; left: 50%; transform: translateX(-50%); transition: opacity 0.18s ease, filter 0.25s ease, transform 0.42s var(--settle); }
+.island:not([data-mode="game"]) .gamecard { transform: translateX(-50%) scale(0.9); }
+
+/* ---------- Duas gotas (música + timer) ---------- */
+.twin { position: absolute; top: 0; left: calc(100% + 10px); height: 36px; display: flex; align-items: center; z-index: 3; pointer-events: none; opacity: 0; transform: translateX(-56px) scale(0.25); transform-origin: 0 50%; transition: transform 0.6s var(--snap), opacity 0.22s ease; }
+.wrap[data-hpos="right"] .twin { left: auto; right: calc(100% + 10px); transform-origin: 100% 50%; transform: translateX(56px) scale(0.25); }
+.twin.on { opacity: 1; transform: none; pointer-events: auto; }
+.wrap.away .twin, .wrap.dragging .twin, .wrap.opening .twin { opacity: 0; pointer-events: none; }
+.twin-body { height: 36px; padding: 0 12px 0 10px; border-radius: 18px; background: var(--pill); color: var(--text); display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 12px -2px rgba(0, 0, 0, 0.28); transition: box-shadow 0.3s; }
+.twin-body i[data-icon] { width: 16px; height: 16px; color: var(--accent); }
+.wrap.active .twin-body { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 65%, transparent), 0 0 14px -2px color-mix(in srgb, var(--accent) 45%, transparent), 0 4px 12px -2px rgba(0, 0, 0, 0.28); }
+.wrap.docked .twin-body { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* A pontezinha de água entre as gotas: estica e arrebenta ao separar, cresce ao juntar. */
+.twin-bridge { position: absolute; left: -14px; top: 50%; width: 18px; height: 20px; margin-top: -10px; background: var(--pill); border-radius: 10px; transform: scale(0, 0); transform-origin: 0 50%; }
+.wrap[data-hpos="right"] .twin-bridge { left: auto; right: -14px; transform-origin: 100% 50%; }
+.twin.splitting .twin-bridge { animation: twin-split 0.6s var(--settle) both; }
+.twin.merging .twin-bridge { animation: twin-merge 0.5s ease-in both; }
+@keyframes twin-split { 0% { transform: scale(1.6, 1); } 45% { transform: scale(1.1, 0.45); } 70% { transform: scale(0.6, 0.12); } 100% { transform: scale(0, 0); } }
+@keyframes twin-merge { 0% { transform: scale(0, 0.2); } 60% { transform: scale(1.2, 0.6); } 100% { transform: scale(1.6, 1); } }
+.twin.splitting .twin-body { animation: twin-wobble 0.7s var(--spring); }
+@keyframes twin-wobble { 0% { transform: scale(0.7, 1.15); } 50% { transform: scale(1.08, 0.94); } 100% { transform: none; } }
+
+/* ---------- Brincadeira: fugindo do mouse ---------- */
+.wrap.dodging { transition: width 0.42s var(--settle), height 0.42s var(--settle), top 0.5s var(--spring), left 0.6s var(--spring), transform 0.6s var(--spring), translate 0.55s var(--snap); }
+
+/* ---------- Clima de verdade ---------- */
+.c-wx { font-weight: 600; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.wx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; z-index: 0; display: none; }
+.island[data-wx] .wx { display: block; }
+.island[data-wx] .season-sky { display: none; } /* o clima de verdade manda (a neve de Natal fica para depois) */
+.wx i { position: absolute; display: block; opacity: 0; }
+.wx-flash { position: absolute; inset: 0; background: radial-gradient(120% 140% at 50% -20%, rgba(220, 230, 255, 0.55), transparent 60%); opacity: 0; }
+.compact, .expanded, .alert, .gamecard { z-index: 1; }
+
+/* Chuva: risquinhos inclinados caindo rápido. */
+.island[data-wx="rain"] .wx i, .island[data-wx="storm"] .wx i { top: -14px !important; width: 2px; height: 14px; border-radius: 1px; background: linear-gradient(180deg, transparent, rgba(175, 215, 255, 0.95)); transform: rotate(14deg); animation: wx-rain calc(0.75s * var(--d, 1)) linear infinite; }
+@keyframes wx-rain { 0% { transform: translate(0, 0) rotate(14deg); opacity: 0; } 15% { opacity: 0.85; } 100% { transform: translate(-14px, 70px) rotate(14deg); opacity: 0; } }
+/* Tempestade: a mesma chuva e um clarão de vez em quando. */
+.island[data-wx="storm"] .wx-flash { animation: wx-flash 7s infinite; }
+@keyframes wx-flash { 0%, 90%, 100% { opacity: 0; } 91% { opacity: 1; } 92% { opacity: 0.1; } 93.5% { opacity: 0.8; } 96% { opacity: 0; } }
+/* Neve: flocos devagar. */
+.island[data-wx="snow"] .wx i { top: -8px !important; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); animation: wx-snow calc(3.2s * var(--d, 1)) linear infinite; }
+@keyframes wx-snow { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 0.9; } 50% { transform: translate(6px, 40px); } 100% { transform: translate(-3px, 86px); opacity: 0; } }
+/* Sol: um brilho dourado que passa devagar. */
+.island[data-wx="sun"] .wx { background: radial-gradient(90% 180% at 10% -40%, rgba(255, 190, 70, 0.5), transparent 64%); }
+.island[data-wx="sun"] .wx::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -40%; background: linear-gradient(100deg, transparent, rgba(255, 214, 120, 0.3), transparent); animation: wx-sun 6s ease-in-out infinite; }
+@keyframes wx-sun { 0% { left: -40%; } 55%, 100% { left: 110%; } }
+/* Noite limpa: estrelinhas piscando. */
+.island[data-wx="night"] .wx i { width: 2.5px; height: 2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px 0.5px rgba(255, 255, 255, 0.8); animation: wx-twinkle calc(2.4s * var(--d, 1)) ease-in-out infinite alternate; }
+@keyframes wx-twinkle { from { opacity: 0.05; } to { opacity: 0.75; } }
+/* Nublado e neblina: uma névoa cinza passando. */
+.island[data-wx="cloud"] .wx::after, .island[data-wx="fog"] .wx::after { content: ""; position: absolute; top: -30%; bottom: -30%; width: 70%; left: -70%; background: radial-gradient(closest-side, rgba(205, 215, 230, 0.24), transparent); animation: wx-cloud 11s linear infinite; }
+.island[data-wx="fog"] .wx { background: linear-gradient(180deg, rgba(200, 210, 225, 0.08), rgba(200, 210, 225, 0.16)); }
+@keyframes wx-cloud { from { left: -70%; } to { left: 110%; } }
+.wrap.away .wx * , .wrap.away .wx::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .wx i, .wx::after, .wx-flash { animation: none !important; } }

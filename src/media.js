@@ -54,7 +54,7 @@ function handleLine(line) {
     lastAudio = [...realAudio, ...fakeAudio()];
     bus.emit('audio', lastAudio);
   } else if (msg.type === 'fs') {
-    bus.emit('fs', !!msg.data);
+    bus.emit('fs', !!msg.data, String(msg.app || ''));
   } else if (msg.type === 'wake') {
     bus.emit('wake', String(msg.data || ''));
   } else if (msg.type === 'wakeStatus') {

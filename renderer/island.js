@@ -801,6 +801,7 @@ let shapeTimer = null;
 function sizeFor(m) {
   if (m === 'expanded') return EXPANDED;
   if (m === 'alert') return ALERT;
+  if (m === 'game') return { w: 440, h: 76, r: 38 };
   if (m === 'offer') return { w: 420, h: 76, r: 38 };
   if (m === 'voice') return { w: 460, h: 96, r: 44 };
   if (m === 'qr') return { w: 340, h: 388, r: 40 };
@@ -868,6 +869,7 @@ function sendHit(force) {
     const target = { x: anchorLeft(pos.hpos, s.w) - m, y: 0, width: s.w + m * 2, height: restTop() + s.h + m };
     const r = wrap.getBoundingClientRect(); // durante a animação, cobre também o tamanho atual
     rects = [target, { x: r.left - m, y: 0, width: r.width + m * 2, height: r.bottom + m }];
+    if (twinShown) { const t = $('twinBody').getBoundingClientRect(); if (t.width) rects.push({ x: t.left - m, y: 0, width: t.width + m * 2, height: t.bottom + m }); }
   }
   const key = JSON.stringify(rects.map((r) => [r.x, r.y, r.width, r.height].map(Math.round)));
   if (key === lastHit && !force) return;
@@ -1165,7 +1167,7 @@ function setStuck(on) {
 function anchorCenters(w) { return HPOS.map((h) => ({ h, x: anchorLeft(h, w) + w / 2 })); }
 
 island.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || mode === 'alert' || mode === 'offer' || mode === 'qr' || mode === 'voice' || animBusy || demo.running) return;
+  if (e.button !== 0 || mode === 'alert' || mode === 'game' || mode === 'offer' || mode === 'qr' || mode === 'voice' || animBusy || demo.running) return;
   if (e.target.closest('button, .bar, .file, .chip, input, textarea, .editable, .laps, .drop-empty')) return;
   const r = wrap.getBoundingClientRect();
   Object.assign(drag, { pressed: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, startTop: restTop(), raw: restTop(), cx0: r.left + r.width / 2, up: false, stuck: pos.dock === 'top' });
@@ -1407,15 +1409,18 @@ function renderCompact() {
     ? `<span class="c-count">${icon('timerBold')}<span id="cCount">${fmtTimer(timerLeft())}</span></span>`
     : swOn ? `<span class="c-count">${icon('stopwatchBold')}<span id="cCount">${fmtSw(swElapsed(), false)}</span></span>` : '';
 
+  // Música + timer (ou cronômetro) ao mesmo tempo: a contagem sai da ilha e vira uma segunda gota do lado.
+  const twinOn = playing && !!counter && cfg.twin !== false && mode === 'compact' && !awayNow;
   if (playing) {
     const art = arts.get(s.id);
     const live = levelFor(s) != null; // o Windows informa o nível real: as barrinhas seguem o som
     left = art && art.url ? `<span class="c-art" style="background-image:url('${art.url}')"></span>` : brandIcon(s.id);
     center = `<div class="mq" id="cTitle"></div>`;
     centerLeft = true;
-    right = counter || `<span class="eq ${live ? 'live' : 'on'}" id="cEq"><span></span><span></span><span></span><span></span></span>`;
-    w = counter ? 300 : s.kind === 'audio' ? 220 : 260;
-    key = `play|${s.id}|${art && art.rev}|${counter ? (tActive ? 't' : 'w') : 'eq' + live}|${s.kind === 'audio' ? appIcons.get(s.st.path) ? 'i' : '-' : ''}`;
+    const eq = `<span class="eq ${live ? 'live' : 'on'}" id="cEq"><span></span><span></span><span></span><span></span></span>`;
+    right = twinOn ? eq : counter || eq;
+    w = counter && !twinOn ? 300 : s.kind === 'audio' ? 220 : 260;
+    key = `play|${s.id}|${art && art.rev}|${counter && !twinOn ? (tActive ? 't' : 'w') : 'eq' + live}|${s.kind === 'audio' ? appIcons.get(s.st.path) ? 'i' : '-' : ''}`;
   } else if (tActive || swOn) {
     left = icon(tActive ? 'timerBold' : 'stopwatchBold');
     center = `<span class="muted">${tActive ? 'Timer' : 'Cronômetro'}</span>`;
@@ -1425,9 +1430,10 @@ function renderCompact() {
   } else {
     left = s ? brandIcon(s.id) : icon('clock');
     center = `<span id="cClock">${clockText()}</span>`;
-    right = shelf.length ? `<span class="c-count">${icon('shelfBold')}${shelf.length}</span>` : '';
-    w = (cfg.showSeconds ? 170 : 150) + (shelf.length ? 34 : 0);
-    key = `idle|${s && s.id}|${cfg.showSeconds}|${shelf.length}`;
+    const temp = wxNow && wxNow.temp != null && !shelf.length ? `<span class="c-wx">${wxNow.temp}°</span>` : '';
+    right = shelf.length ? `<span class="c-count">${icon('shelfBold')}${shelf.length}</span>` : temp;
+    w = (cfg.showSeconds ? 170 : 150) + (shelf.length || temp ? 34 : 0);
+    key = `idle|${s && s.id}|${cfg.showSeconds}|${shelf.length}|${temp}`;
   }
 
   applyMusicColors(s);
@@ -1453,7 +1459,114 @@ function renderCompact() {
   if (playing) updateMeters();
   const clock = $('cClock'); if (clock) clock.textContent = clockText();
   const count = $('cCount'); if (count) count.textContent = tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false);
+  setTwin(twinOn, tActive ? 't' : 'w', tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false));
 }
+
+// ---------- Duas gotas ----------
+// Quando a música e o timer (ou o cronômetro) estão ligados juntos, a contagem sai da ilha como uma
+// gota que se divide (com uma pontezinha de água que estica e arrebenta). Quando um acaba, ela volta
+// escorregando e as duas se juntam de novo.
+let twinShown = false;
+let twinKind = '';
+let twinTm = 0;
+function setTwin(on, kind, text) {
+  const t = $('twin');
+  if (on) {
+    if (kind !== twinKind) { twinKind = kind; $('twinBody').innerHTML = `${icon(kind === 't' ? 'timerBold' : 'stopwatchBold')}<span id="twCount"></span>`; }
+    $('twCount').textContent = text;
+  }
+  if (on === twinShown) return;
+  twinShown = on;
+  t.classList.remove('splitting', 'merging');
+  void t.offsetWidth;
+  t.classList.toggle('on', on);
+  t.classList.add(on ? 'splitting' : 'merging');
+  clearTimeout(twinTm);
+  twinTm = setTimeout(() => { t.classList.remove('splitting', 'merging'); if (!twinShown) twinKind = ''; sendHit(true); }, 800);
+  if (api.diag) api.diag('duas gotas', on ? 'separou' : 'juntou');
+  sendHit(true);
+}
+$('twinBody').addEventListener('click', () => { setTab(twinKind === 'w' ? 'stopwatch' : 'timer'); setMode('expanded'); });
+$('twinBody').addEventListener('mouseenter', () => { hoverSent = Date.now(); api.hover(true); });
+
+// ---------- Resumo do jogo ----------
+const GAME_NAMES = {
+  gta5: 'GTA V', gta5_enhanced: 'GTA V', gtavlauncher: 'GTA V', gta_sa: 'GTA San Andreas', 'valorant-win64-shipping': 'Valorant',
+  robloxplayerbeta: 'Roblox', javaw: 'Minecraft', 'minecraft.windows': 'Minecraft', rainbowsix: 'Rainbow Six Siege', rainbowsix_be: 'Rainbow Six Siege',
+  'fortniteclient-win64-shipping': 'Fortnite', cs2: 'Counter-Strike 2', 'league of legends': 'League of Legends', rocketleague: 'Rocket League',
+  pcsx2: 'PCSX2', 'pcsx2-qt': 'PCSX2', ppssppwindows64: 'PPSSPP', eldenring: 'Elden Ring', r5apex: 'Apex Legends'
+};
+function gameName(app) {
+  const k = String(app || '').toLowerCase();
+  if (GAME_NAMES[k]) return GAME_NAMES[k];
+  if (k.startsWith('fivem')) return 'FiveM';
+  return '';
+}
+function durText(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  const h = Math.floor(m / 60);
+  return h ? `${h}h${String(m % 60).padStart(2, '0')}` : `${m} min`;
+}
+const tt = (text, ...v) => (window.t ? window.t(text, ...v) : text.replace(/\{(\d)\}/g, (_, i) => v[i - 1]));
+let gameTimer = 0;
+if (api.onGame) api.onGame((g) => {
+  if (!g || awayNow || mode === 'alert') return;
+  const name = gameName(g.app);
+  $('gmTitle').textContent = name ? tt('Você jogou {1} de {2}', durText(g.ms), name) : tt('Você jogou {1}', durText(g.ms));
+  $('gmText').textContent = tt(g.ms >= 2 * 3600000 ? 'Hora de levantar, alongar e beber uma água 💧' : 'Que tal beber uma água? 💧');
+  if (api.diag) api.diag('resumo do jogo', name || g.app, durText(g.ms));
+  setMode('game');
+  clearTimeout(gameTimer);
+  gameTimer = setTimeout(() => { if (mode === 'game') setMode('compact'); }, 15000);
+});
+$('gmOk').onclick = () => { clearTimeout(gameTimer); setMode('compact'); };
+
+// ---------- Brincadeira: fugir do mouse ----------
+let dodgeTm = 0;
+if (api.onDodge) api.onDodge((dir) => {
+  if (mode !== 'compact' || drag.active || drag.pressed || animBusy || demo.running || awayNow) return;
+  const r = wrap.getBoundingClientRect();
+  let dx = dir * (r.width * 0.55 + 46);
+  if (r.left + dx < 6 || r.right + dx > docW() - 6) dx = -dx; // sem sair da tela
+  wrap.classList.add('dodging');
+  wrap.style.translate = `${Math.round(dx)}px 0`;
+  if (api.diag) api.diag('fugiu do mouse', Math.round(dx));
+  clearTimeout(dodgeTm);
+  dodgeTm = setTimeout(() => {
+    wrap.style.translate = ''; // volta para o lugar, com o mesmo quique
+    dodgeTm = setTimeout(() => { wrap.classList.remove('dodging'); sendHit(true); }, 650);
+  }, 800);
+});
+
+// ---------- Clima de verdade ----------
+// Códigos do Open-Meteo (WMO): 0-1 céu limpo, 2-3 nuvens, 45/48 neblina, 51-67 e 80-82 chuva,
+// 71-77 e 85-86 neve, 95+ tempestade.
+let wxNow = null;
+function wxKind(w) {
+  if (!w || w.code == null) return '';
+  const c = w.code;
+  if (c >= 95) return 'storm';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if (c === 45 || c === 48) return 'fog';
+  if (c <= 2) return w.day ? 'sun' : 'night';
+  return 'cloud';
+}
+// Gotas, flocos e estrelas em lugares e tempos diferentes (sorteados uma vez).
+$('wx').querySelectorAll('i').forEach((el, i) => {
+  el.style.left = ((i * 37 + 11) % 100) + '%';
+  el.style.top = ((i * 53 + 7) % 90) + '%';
+  el.style.animationDelay = '-' + ((i * 0.37) % 1.6).toFixed(2) + 's';
+  el.style.setProperty('--d', (0.7 + ((i * 13) % 7) / 10).toFixed(2));
+});
+function applyWeather(w) {
+  wxNow = w && !w.error ? w : null;
+  const k = wxKind(wxNow);
+  if ((island.dataset.wx || '') !== k) { if (k) island.dataset.wx = k; else delete island.dataset.wx; if (api.diag) api.diag('clima', k || 'desligado', wxNow ? wxNow.temp + '°' : ''); }
+  lastCompactKey = '';
+  renderCompact();
+}
+if (api.weather) { api.weather.on(applyWeather); api.weather.get().then((r) => { if (r && r.ok) applyWeather(r.data); }); }
 
 function renderMedia() {
   const s = chosen();

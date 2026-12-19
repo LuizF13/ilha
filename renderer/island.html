@@ -46,6 +46,8 @@
   <span class="shoulder l"></span><span class="shoulder r"></span>
   <div id="island" class="island" data-mode="compact">
     <div class="season-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <!-- Clima de verdade: chuva, neve, sol ou estrelas dentro da ilha (Configurações > Diversão). -->
+    <div class="wx" id="wx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b class="wx-flash"></b></div>
     <!-- Recolhida: a pílula -->
     <div class="compact" id="compact">
       <div class="c-left" id="cLeft"></div>
@@ -275,7 +277,16 @@
       <button class="pill-btn" id="alMore"><i data-icon="add"></i> 1 min</button>
       <button class="pill-btn primary" id="alOk">OK</button>
     </div>
+
+    <!-- Resumo do jogo: ao sair de uma sessão longa em tela cheia -->
+    <div class="gamecard" id="gamecard">
+      <div class="gm-icon"><i data-icon="game"></i></div>
+      <div class="al-text"><strong id="gmTitle">Você jogou</strong><span id="gmText">Que tal beber uma água? 💧</span></div>
+      <button class="pill-btn primary" id="gmOk">OK</button>
+    </div>
   </div>
+  <!-- A segunda gota: com música e timer ao mesmo tempo, o timer sai da ilha e fica do lado. -->
+  <div class="twin" id="twin"><span class="twin-bridge"></span><button class="twin-body" id="twinBody"></button></div>
   </div>
 
   <script src="i18n-data.js"></script>

@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('ilha', {
   petDemo: () => ipcRenderer.send('island:petDemo'),
   seasonPreview: (k) => ipcRenderer.send('season:preview', k),
   onSeason: (fn) => on('season', fn),
+  onGame: (fn) => on('game', fn),
+  onDodge: (fn) => on('dodge', fn),
+  weather: { get: () => invoke('weather:get'), on: (fn) => on('weather', fn) },
   support: {
     get: () => invoke('support:get'),
     open: (url) => invoke('support:open', url),

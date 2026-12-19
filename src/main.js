@@ -89,6 +89,7 @@ function createIsland(quiet) {
     const last = media.last();
     if (last) sendIsland('media:state', last);
     for (const a of media.arts()) sendIsland('media:art', a);
+    if (lastWx && !lastWx.error) sendIsland('weather', lastWx);
   });
   island.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   island.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -350,9 +351,10 @@ media.on('fs', onFullscreen);
 if (process.env.ILHA_TEST_FLAP) {
   setTimeout(() => { let n = 0; const t = setInterval(() => { onFullscreen(n % 2 === 0); if (++n >= 6) clearInterval(t); }, 1500); }, 6000);
 }
-function onFullscreen(fs) {
+function onFullscreen(fs, app) {
+  trackGame(fs, app);
   if (!island || island.isDestroyed()) return;
-  diag.log('tela cheia:', fs);
+  diag.log('tela cheia:', fs, app || '');
   const want = fs && config().hideFullscreen;
   if (want === away) return;
   away = want;
@@ -390,6 +392,94 @@ ipcMain.on('island:diag', (e, ...parts) => {
 // a janela está deixando o clique passar). Isso vale como "mouse em cima", mesmo se a conta errar.
 let hoverAt = 0;
 ipcMain.on('island:hover', (e, on) => { if (!fromIsland(e)) return; hoverAt = on ? Date.now() : 0; hitTest(); });
+// ---------- Resumo do jogo ----------
+// Conta quanto tempo um app ficou em tela cheia. Ao sair (depois de uns minutos), a ilha mostra
+// "Você jogou 2h14" e lembra de beber água. Navegadores e players de vídeo ficam de fora.
+const NOT_GAMES = /^(chrome|msedge|firefox|opera|opera_gx|brave|vivaldi|arc|vlc|mpc-hc|mpc-hc64|mpc-be64|potplayer|potplayermini|potplayermini64|wmplayer|video\.ui|microsoft\.media\.player|netflix|spotify|discord|obs64|explorer|applicationframehost|powerpnt|winword|excel|code|ilha|leve|electron)$/i;
+let fsSession = null;      // { at, app }
+let fsEndTimer = null;
+function trackGame(fs, app) {
+  if (fs) {
+    if (fsEndTimer) { clearTimeout(fsEndTimer); fsEndTimer = null; } // voltou rapidinho (Alt+Tab): continua contando
+    if (!fsSession) fsSession = { at: Date.now(), app: app || '' };
+    else if (!fsSession.app && app) fsSession.app = app;
+    return;
+  }
+  if (!fsSession || fsEndTimer) return;
+  const endAt = Date.now();
+  // Espera uns segundos antes de fechar a conta: um Alt+Tab rápido não encerra a sessão de jogo.
+  fsEndTimer = setTimeout(() => {
+    fsEndTimer = null;
+    const s = fsSession; fsSession = null;
+    if (!s) return;
+    const ms = endAt - s.at;
+    const min = Number(process.env.ILHA_GAME_MIN || 10) * 60000;
+    diag.log('sessão em tela cheia', s.app, Math.round(ms / 60000) + ' min');
+    if (ms < min || config().gameSummary === false || NOT_GAMES.test(s.app || '')) return;
+    sendIsland('game', { ms, app: s.app });
+  }, 6000);
+}
+if (process.env.ILHA_TEST_GAME) setTimeout(() => sendIsland('game', { ms: (2 * 60 + 14) * 60000, app: 'GTA5' }), 7000);
+
+// ---------- Brincadeira: a ilha foge do mouse ----------
+// Se o mouse vem muito rápido na direção dela, ela desvia para o lado e depois volta.
+// Devagar, ela fica parada (para dar para clicar normalmente). Vem desligado.
+let dodgePrev = null;
+let dodgeAt = 0;
+function dodgeCheck(x, y) {
+  const now = Date.now();
+  const prev = dodgePrev;
+  dodgePrev = { x, y, t: now };
+  if (!config().dodge || away || !prev || !hitRects.length || now - dodgeAt < 1600 || now - hoverAt < 1200) return;
+  const dt = (now - prev.t) / 1000;
+  if (dt <= 0 || dt > 0.2) return;
+  const speed = Math.hypot(x - prev.x, y - prev.y) / dt;
+  const r = hitRects[0];
+  const dist = Math.hypot(Math.max(r.x - x, 0, x - (r.x + r.width)), Math.max(r.y - y, 0, y - (r.y + r.height)));
+  const cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+  const closing = Math.hypot(prev.x - cx, prev.y - cy) - Math.hypot(x - cx, y - cy);
+  if (speed > 1600 && dist > 0 && dist < 120 && closing > 4) { dodgeAt = now; sendIsland('dodge', x < cx ? 1 : -1); }
+}
+
+// ---------- Clima de verdade ----------
+// Com a opção ligada e uma cidade escrita, busca o tempo no Open-Meteo (grátis, sem conta e sem chave)
+// a cada 15 minutos. Só o nome da cidade sai do PC; nada de localização exata.
+let lastWx = null;
+let wxTimer = null;
+const geoCache = new Map();
+function fakeWx() {
+  const k = process.env.ILHA_FAKE_WX;
+  const codes = { rain: 63, storm: 95, snow: 73, sun: 0, night: 0, cloud: 3, fog: 45 };
+  return k in codes ? { code: codes[k], day: k !== 'night', temp: k === 'snow' ? -2 : 24, city: 'Teste' } : null;
+}
+async function wxFetch() {
+  clearTimeout(wxTimer);
+  wxTimer = setTimeout(wxFetch, 15 * 60000);
+  const c = config();
+  if (!c.weather || (!c.city && !process.env.ILHA_FAKE_WX)) { lastWx = null; sendIsland('weather', null); broadcast('weather', null); return; }
+  if (process.env.ILHA_FAKE_WX) { lastWx = fakeWx(); sendIsland('weather', lastWx); broadcast('weather', lastWx); return; }
+  try {
+    let p = geoCache.get(c.city);
+    if (!p) {
+      const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name=' + encodeURIComponent(c.city))).json();
+      p = g && g.results && g.results[0];
+      if (!p) { lastWx = { error: 'city' }; broadcast('weather', lastWx); sendIsland('weather', null); return; }
+      geoCache.set(c.city, p);
+    }
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=weather_code,is_day,temperature_2m&timezone=auto`)).json();
+    const cur = w && w.current;
+    if (!cur) throw new Error('sem dados');
+    lastWx = { code: Number(cur.weather_code), day: !!cur.is_day, temp: Math.round(cur.temperature_2m), city: p.name };
+    sendIsland('weather', lastWx);
+    broadcast('weather', lastWx);
+  } catch (err) {
+    diag.log('clima falhou', err.message || String(err));
+    clearTimeout(wxTimer);
+    wxTimer = setTimeout(wxFetch, 2 * 60000); // sem internet: tenta de novo daqui a pouco
+  }
+}
+ipcMain.handle('weather:get', safe(() => lastWx));
+
 let lastAssert = 0;
 function hitTest() {
   if (!islandOn()) return;
@@ -399,6 +489,7 @@ function hitTest() {
   const z = island.webContents.getZoomFactor() || config().scale || 1;
   const x = (p.x - b.x) / z;
   const y = (p.y - b.y) / z;
+  dodgeCheck(x, y);
   const overRect = hitRects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
   const inside = overRect || Date.now() - hoverAt < 1200;
   // O Windows às vezes desfaz o "aceitar clique" sozinho: reaplica o estado certo a cada meio segundo.
@@ -444,6 +535,7 @@ ipcMain.handle('config:set', safe((_e, patch) => {
   placeIsland();
   applyBar();
   if (!cfg.hideFullscreen && away) { away = false; if (!hiddenByUser && parked) unpark(); sendIsland('away', false); }
+  if (patch && ('weather' in patch || 'city' in patch)) wxFetch();
   broadcast('config', cfg);
   return { ...cfg, autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() };
 }));
@@ -759,6 +851,7 @@ app.whenReady().then(() => {
       hitTest();
     }, 800);
   };
+  step('clima', () => { setTimeout(wxFetch, 4000); });
   step('energia', () => {
     for (const ev of ['resume', 'unlock-screen', 'user-did-become-active']) powerMonitor.on(ev, () => resync(ev));
     for (const ev of ['suspend', 'lock-screen']) powerMonitor.on(ev, () => diag.log('saiu:', ev));

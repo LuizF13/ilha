@@ -951,7 +951,8 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .gamecard .al-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* A ilha dança: pulinho de leve na batida. */
-.wrap.dancing .island { scale: calc(1 + var(--beat, 0) * 0.03) calc(1 + var(--beat, 0) * 0.07); transition: scale 0.07s linear; }
+/* A ilha inteira pulsa junto (borda, brilho e contorno também), não só o miolo. */
+.wrap.dancing { scale: calc(1 + var(--beat, 0) * 0.03) calc(1 + var(--beat, 0) * 0.07); }
 /* Contagem regressiva na pílula */
 .c-cd { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
 .c-cd i[data-icon] { width: 15px; height: 15px; color: #ffd23f; }

@@ -170,6 +170,32 @@ function Poll-Fullscreen {
     $out.WriteLine('{"type":"fs","data":' + $(if ($fs) { 'true' } else { 'false' }) + ',"app":' + (ConvertTo-Json -InputObject ([string]$app) -Compress) + '}'); $out.Flush()
   }
 }
+# Copiou algo: avisa só que mudou (o app lê o texto, se for texto). Barato: um número do Windows.
+$lastClip = $null
+$lastClipAt = [DateTime]::MinValue
+function Poll-Clip {
+  if (-not $deskOk) { return }
+  $now = [DateTime]::UtcNow
+  if (($now - $script:lastClipAt).TotalMilliseconds -lt 300) { return }
+  $script:lastClipAt = $now
+  try { $seq = [IlhaDesk.Desk]::ClipSeq() } catch { return }
+  if ($script:lastClip -ne $null -and $seq -ne $script:lastClip) { $out.WriteLine('{"type":"clip"}'); $out.Flush() }
+  $script:lastClip = $seq
+}
+# Fones e controles sem fio (bt.cs): quem está conectado e a bateria, a cada 15 s.
+$btOk = $false
+try { Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'bt.cs'))); $btOk = $true } catch {}
+$lastBt = $null
+$lastBtAt = [DateTime]::UtcNow.AddSeconds(-10)
+function Poll-Bt {
+  if (-not $btOk) { return }
+  $now = [DateTime]::UtcNow
+  if (($now - $script:lastBtAt).TotalSeconds -lt 15) { return }
+  $script:lastBtAt = $now
+  $s = ''
+  try { $s = [IlhaBt.Bt]::Scan() } catch { return }
+  if ($s -ne $script:lastBt) { $script:lastBt = $s; $out.WriteLine('{"type":"bt","data":' + (ConvertTo-Json -InputObject $s -Compress) + '}'); $out.Flush() }
+}
 # Chamar pelo nome (wake.cs): só é carregado quando a pessoa liga essa opção.
 $wakeOk = $false
 $wakeOn = $false
@@ -274,6 +300,8 @@ while ($true) {
     if ($left -le 0) { break }
     Poll-Audio
     Poll-Fullscreen
+    Poll-Clip
+    Poll-Bt
     Poll-Wake
     if ($readTask.Wait([math]::Min($left, 170))) {
       $n = $readTask.Result

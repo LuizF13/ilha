@@ -893,3 +893,57 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .island[data-wx="storm"] .wx-c { --co: 0.18; filter: brightness(0.5); }
 .wrap.away .wx-c { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .wx-c { animation: none !important; } }
+
+/* ---------- Dia a dia: avisos, "copiado", downloads, foco ---------- */
+.ncard { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1; width: var(--nw, 420px); height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; transition: opacity 0.18s ease, filter 0.25s ease, transform 0.42s var(--settle); }
+.island:not([data-mode="notice"]) .ncard { opacity: 0; filter: blur(6px); transform: translateX(-50%) scale(0.9); pointer-events: none; transition-duration: 0.1s, 0.15s, 0.3s; }
+.island[data-mode="notice"] .ncard { transition-delay: 0.1s; }
+.ncard .al-text strong, .ncard .al-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-icon.low { background: linear-gradient(135deg, #ff5a5a, #ff9a3c); }
+.nt-icon.water { background: linear-gradient(135deg, #38bdf8, #2563eb); }
+.nt-icon.stretch { background: linear-gradient(135deg, #34d399, #0ea5e9); }
+.nt-icon.focus { background: linear-gradient(135deg, #2dd4bf, #6366f1); }
+.island[data-mode="notice"] .nt-icon.water i { animation: nt-drop 1.4s ease-in-out infinite; }
+.island[data-mode="notice"] .nt-icon.dl i { animation: nt-down 1.2s ease-in-out 2; }
+.island[data-mode="notice"] .nt-icon.bt i, .island[data-mode="notice"] .nt-icon.low i { animation: gm-wiggle 1.6s ease-in-out infinite; }
+@keyframes nt-drop { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(2px) scale(1.08, 0.92); } 60% { transform: translateY(-2px) scale(0.95, 1.06); } }
+@keyframes nt-down { 0% { transform: translateY(-6px); opacity: 0; } 40% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(0); } }
+.nt-bat { display: inline-flex; align-items: center; gap: 10px; }
+.nt-bat b { margin-right: 6px; display: inline-block; width: 26px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; padding: 1px; opacity: 0.9; }
+.nt-bat b::after { content: ''; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor; }
+.nt-bat b i { display: block; height: 100%; border-radius: 1.5px; background: #4ade80; }
+.nt-bat b i.low { background: #ff5a5a; }
+
+.ntoast { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1; height: 36px; width: var(--tw, 220px); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: opacity 0.16s ease, transform 0.35s var(--settle); }
+.island:not([data-mode="toast"]) .ntoast { opacity: 0; transform: translateX(-50%) scale(0.92); pointer-events: none; }
+.island[data-mode="toast"] .compact { opacity: 0; }
+.nto-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #0b1a0f; background: #4ade80; }
+.nto-icon i[data-icon] { width: 14px; height: 14px; }
+.island[data-mode="toast"] .nto-icon { animation: nto-pop 0.45s var(--settle); }
+@keyframes nto-pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.nto-prev { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-weight: 500; }
+
+/* Download em andamento: barrinha que corre embaixo da pílula. */
+.island.downloading .compact::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: 3px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: dl-run 1.3s linear infinite; opacity: 0.9; }
+@keyframes dl-run { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.c-dl { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12.5px; }
+.island.downloading .c-left i[data-icon="downloadBold"] { animation: nt-down 1.4s ease-in-out infinite; }
+
+/* Notas | Copiados */
+.notes-top { margin-bottom: 6px; }
+.notes-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.clip-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+.clip-list::-webkit-scrollbar { width: 6px; }
+.clip-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 3px; }
+.clip-list::-webkit-scrollbar-track { background: transparent; }
+.clip-item { text-align: left; padding: 5px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.clip-item:hover { background: rgba(255, 255, 255, 0.12); }
+.clip-item.done { background: rgba(74, 222, 128, 0.18); }
+.clip-empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 12.5px; padding: 0 20px; }
+
+/* Modo foco: chip no timer e cores calmas enquanto foca. */
+.chip.focus-chip { display: inline-flex; align-items: center; gap: 4px; }
+.chip.focus-chip i[data-icon] { width: 13px; height: 13px; }
+.t-mode { text-align: center; font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: -4px; letter-spacing: 0.02em; }
+.wrap.focusing { --accent: #2dd4bf; --accent-2: #6366f1; }
+.wrap.resting { --accent: #4ade80; --accent-2: #38bdf8; }

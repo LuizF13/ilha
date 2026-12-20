@@ -169,6 +169,32 @@
       </div>
     </section>
 
+    <section class="card" id="dailyCard">
+      <h2>Dia a dia</h2>
+      <div class="row">
+        <div class="label"><i data-icon="headphones"></i><div><b>Bateria do fone e do controle</b><span>Quando um fone, caixinha ou controle sem fio conecta, a ilha mostra a bateria. E avisa quando ela estiver acabando.</span></div></div>
+        <label class="switch"><input type="checkbox" id="btBattery"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="download"></i><div><b>Downloads</b><span>Download grande na pasta Downloads aparece na ilha enquanto baixa, e ela avisa quando termina (com botão para abrir).</span></div></div>
+        <label class="switch"><input type="checkbox" id="downloads"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="clipboard"></i><div><b>Copiou, apareceu</b><span>Um "copiado" rapidinho na ilha. As últimas 15 cópias ficam na aba Notas → Copiados, só na memória (somem ao fechar a Ilha). Senhas de gerenciadores ficam de fora.</span></div></div>
+        <label class="switch"><input type="checkbox" id="clipboard"><span class="track"></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><i data-icon="drop"></i><div><b>Lembrete de água e pausa</b><span>Lembra de beber água ou levantar, contando só o tempo em que você usa o PC. Sem som.</span></div></div>
+        <div class="seg" id="remind">
+          <button data-v="0">Não</button>
+          <button data-v="30">30 min</button>
+          <button data-v="60">1 h</button>
+          <button data-v="90">1h30</button>
+        </div>
+      </div>
+      <p class="hint">Modo foco: no timer da ilha, toque em <b>Foco</b> (25 min focado e 5 de pausa, repetindo). Ou peça ao assistente: "começa um foco".</p>
+    </section>
+
     <section class="card" id="funCard">
       <h2>Diversão</h2>
       <div class="row">

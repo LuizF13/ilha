@@ -55,6 +55,14 @@ function handleLine(line) {
     bus.emit('audio', lastAudio);
   } else if (msg.type === 'fs') {
     bus.emit('fs', !!msg.data, String(msg.app || ''));
+  } else if (msg.type === 'clip') {
+    bus.emit('clip');
+  } else if (msg.type === 'bt') {
+    const list = String(msg.data || '').split('\n').filter(Boolean).map((l) => {
+      const [id, name, kind, bat, lvl] = l.split('|');
+      return { id, name: name || '', kind: kind === 'pad' ? 'pad' : 'audio', bat: Number(bat), lvl: Number(lvl) };
+    });
+    bus.emit('bt', list);
   } else if (msg.type === 'wake') {
     bus.emit('wake', String(msg.data || ''));
   } else if (msg.type === 'wakeStatus') {

@@ -4,6 +4,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (name) => `<i data-icon="${name}">${window.ICONS[name] || ''}</i>`;
 const fillIcons = (root = document) => root.querySelectorAll('i[data-icon]').forEach((el) => { if (!el.innerHTML) el.innerHTML = window.ICONS[el.dataset.icon] || ''; });
+const tt = (text, ...v) => (window.t ? window.t(text, ...v) : text.replace(/\{(\d)\}/g, (_, i) => v[i - 1]));
+// Dia a dia (daily.js preenche): download em andamento e larguras dos avisos.
+let dlNow = null;
+let noticeW = 420;
+let toastW = 220;
+const mbText = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB');
 fillIcons();
 
 const island = $('island');
@@ -334,6 +340,7 @@ $('tStart').onclick = () => {
 };
 function cancelTimer() {
   timer.running = false;
+  timer.focus = null;
   timer.remaining = timer.duration;
   island.classList.remove('ending', 'beat');
   saveTimer();
@@ -368,6 +375,8 @@ function renderTimer() {
   $('tDisplay').textContent = fmtTimer(left);
   const active = timerActive();
   $('tPresets').classList.toggle('hidden', active);
+  $('tMode').classList.toggle('hidden', !(active && timer.focus));
+  if (timer.focus) $('tMode').textContent = timer.focus === 'focus' ? tt('Foco · rodada {1}', timer.round || 1) : tt('Pausa · respire um pouco');
   $('tBarWrap').classList.toggle('hidden', !active);
   paintDots(left, active);
   $('tStart').textContent = timer.running ? 'Pausar' : active ? 'Continuar' : 'Iniciar';
@@ -407,7 +416,8 @@ function timerFinished() {
   saveTimer();
   renderTimer();
   island.classList.remove('ending', 'beat');
-  if (late) { render(); return; }
+  if (late) { timer.focus = null; saveTimer(); render(); return; }
+  if (timer.focus && typeof focusNext === 'function') { focusNext(); return; }
   // Terminou: a ilha solta umas ondas de luz (3 vezes) junto com o aviso.
   island.classList.remove('done-burst'); void island.offsetWidth; island.classList.add('done-burst');
   setTimeout(() => island.classList.remove('done-burst'), 2600);
@@ -805,6 +815,8 @@ function sizeFor(m) {
   if (m === 'offer') return { w: 420, h: 76, r: 38 };
   if (m === 'voice') return { w: 460, h: 96, r: 44 };
   if (m === 'qr') return { w: 340, h: 388, r: 40 };
+  if (m === 'notice') return { w: noticeW, h: 76, r: 38 };
+  if (m === 'toast') return { w: toastW, h: 36, r: 18 };
   return { w: compactSize.w, h: 36, r: 18 };
 }
 function setMode(m) {
@@ -1418,7 +1430,8 @@ function renderCompact() {
     : swOn ? `<span class="c-count">${icon('stopwatchBold')}<span id="cCount">${fmtSw(swElapsed(), false)}</span></span>` : '';
 
   // Música + timer (ou cronômetro) ao mesmo tempo: a contagem sai da ilha e vira uma segunda gota do lado.
-  const twinOn = playing && !!counter && cfg.twin !== false && mode === 'compact' && !awayNow;
+  const twinDl = playing && !counter && !!dlNow && cfg.twin !== false && mode === 'compact' && !awayNow;
+  const twinOn = (playing && !!counter && cfg.twin !== false && mode === 'compact' && !awayNow) || twinDl;
   if (playing) {
     const art = arts.get(s.id);
     const live = levelFor(s) != null; // o Windows informa o nível real: as barrinhas seguem o som
@@ -1430,11 +1443,18 @@ function renderCompact() {
     w = counter && !twinOn ? 300 : s.kind === 'audio' ? 220 : 260;
     key = `play|${s.id}|${art && art.rev}|${counter && !twinOn ? (tActive ? 't' : 'w') : 'eq' + live}|${s.kind === 'audio' ? appIcons.get(s.st.path) ? 'i' : '-' : ''}`;
   } else if (tActive || swOn) {
-    left = icon(tActive ? 'timerBold' : 'stopwatchBold');
-    center = `<span class="muted">${tActive ? 'Timer' : 'Cronômetro'}</span>`;
+    left = icon(tActive ? (timer.focus ? 'target' : 'timerBold') : 'stopwatchBold');
+    center = `<span class="muted">${tActive ? (timer.focus === 'focus' ? 'Foco' : timer.focus === 'break' ? 'Pausa' : 'Timer') : 'Cronômetro'}</span>`;
     right = `<span class="c-count"><span id="cCount">${tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false)}</span></span>`;
     w = 210;
-    key = `count|${tActive}`;
+    key = `count|${tActive}|${timer.focus || ''}`;
+  } else if (dlNow) {
+    left = icon('downloadBold');
+    center = `<div class="mq" id="cDlName"></div>`;
+    centerLeft = true;
+    right = `<span class="c-dl" id="cDl">${mbText(dlNow.bytes)}</span>`;
+    w = 270;
+    key = 'dl';
   } else {
     left = s ? brandIcon(s.id) : icon('clock');
     center = `<span id="cClock">${clockText()}</span>`;
@@ -1447,6 +1467,9 @@ function renderCompact() {
   applyMusicColors(s);
   // Brilho quando algo está vivo: música/som tocando, timer ou cronômetro correndo.
   wrap.classList.toggle('active', !!(playing || tActive || swOn));
+  island.classList.toggle('downloading', !!dlNow && !playing && !tActive && !swOn);
+  wrap.classList.toggle('focusing', tActive && timer.focus === 'focus');
+  wrap.classList.toggle('resting', tActive && timer.focus === 'break');
   // Música nova: um "pulinho" de leve, como no iPhone.
   const track = playing ? s.id + '|' + s.title : '';
   if (track && lastTrack && track !== lastTrack && mode === 'compact') bump();
@@ -1467,7 +1490,9 @@ function renderCompact() {
   if (playing) updateMeters();
   const clock = $('cClock'); if (clock) clock.textContent = clockText();
   const count = $('cCount'); if (count) count.textContent = tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false);
-  setTwin(twinOn, tActive ? 't' : 'w', tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false));
+  if (dlNow) { const dn = $('cDlName'); if (dn) setMarquee(dn, dlNow.name); const db = $('cDl'); if (db) db.textContent = mbText(dlNow.bytes); }
+  if (twinDl) setTwin(true, 'd', mbText(dlNow.bytes));
+  else setTwin(twinOn, tActive ? 't' : 'w', tActive ? fmtTimer(timerLeft()) : fmtSw(swElapsed(), false));
 }
 
 // ---------- Duas gotas ----------
@@ -1480,7 +1505,7 @@ let twinTm = 0;
 function setTwin(on, kind, text) {
   const t = $('twin');
   if (on) {
-    if (kind !== twinKind) { twinKind = kind; $('twinBody').innerHTML = `${icon(kind === 't' ? 'timerBold' : 'stopwatchBold')}<span id="twCount"></span>`; }
+    if (kind !== twinKind) { twinKind = kind; $('twinBody').innerHTML = `${icon(kind === 't' ? 'timerBold' : kind === 'd' ? 'downloadBold' : 'stopwatchBold')}<span id="twCount"></span>`; wrap.style.setProperty('--twin-w', ($('twinBody').offsetWidth || 90) + 'px'); }
     $('twCount').textContent = text;
   }
   if (on === twinShown) return;
@@ -1498,7 +1523,7 @@ function setTwin(on, kind, text) {
   if (api.diag) api.diag('duas gotas', on ? 'separou' : 'juntou');
   sendHit(true);
 }
-$('twinBody').addEventListener('click', () => { setTab(twinKind === 'w' ? 'stopwatch' : 'timer'); setMode('expanded'); });
+$('twinBody').addEventListener('click', () => { if (twinKind === 'd') { api.dl.reveal(''); return; } setTab(twinKind === 'w' ? 'stopwatch' : 'timer'); setMode('expanded'); });
 $('twinBody').addEventListener('mouseenter', () => { hoverSent = Date.now(); api.hover(true); });
 
 // ---------- Resumo do jogo ----------
@@ -1519,7 +1544,6 @@ function durText(ms) {
   const h = Math.floor(m / 60);
   return h ? `${h}h${String(m % 60).padStart(2, '0')}` : `${m} min`;
 }
-const tt = (text, ...v) => (window.t ? window.t(text, ...v) : text.replace(/\{(\d)\}/g, (_, i) => v[i - 1]));
 let gameTimer = 0;
 if (api.onGame) api.onGame((g) => {
   if (!g || awayNow || mode === 'alert') return;

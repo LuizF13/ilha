@@ -126,10 +126,12 @@
 
       <!-- Timer -->
       <section class="pane hidden" data-pane="timer">
+        <div class="t-mode hidden" id="tMode"></div>
         <div class="big-time editable" id="tDisplay" title="Clique para digitar o tempo">05:00</div>
         <input class="big-time time-input hidden" id="tInput" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="mm:ss">
         <div class="t-dots hidden" id="tBarWrap"></div>
         <div class="chips" id="tPresets">
+          <button class="chip focus-chip" id="tFocus" title="Modo foco: 25 min focado, 5 min de pausa"><i data-icon="target"></i>Foco</button>
           <button class="chip" data-min="1">1 min</button>
           <button class="chip" data-min="3">3</button>
           <button class="chip active" data-min="5">5</button>
@@ -201,8 +203,21 @@
 
       <!-- Notas -->
       <section class="pane hidden" data-pane="notes">
-        <textarea class="notes" id="notes" placeholder="Escreva uma nota rápida… (fica salva neste PC)" spellcheck="false"></textarea>
-        <footer class="sh-foot"><span id="notesInfo">Salva sozinha neste PC</span><button class="link-btn" id="notesCopy">Copiar</button></footer>
+        <div class="share-top notes-top">
+          <div class="seg-mini" id="notesMode">
+            <button data-v="notes" class="active"><i data-icon="notes"></i>Notas</button>
+            <button data-v="clips"><i data-icon="clipboard"></i>Copiados</button>
+          </div>
+        </div>
+        <div class="notes-body" id="notesBody">
+          <textarea class="notes" id="notes" placeholder="Escreva uma nota rápida… (fica salva neste PC)" spellcheck="false"></textarea>
+          <footer class="sh-foot"><span id="notesInfo">Salva sozinha neste PC</span><button class="link-btn" id="notesCopy">Copiar</button></footer>
+        </div>
+        <div class="notes-body hidden" id="clipsBody">
+          <div class="clip-list" id="clipList"></div>
+          <div class="clip-empty" id="clipEmpty">Copie um texto (Ctrl + C) e ele aparece aqui. Clique para copiar de novo.</div>
+          <footer class="sh-foot"><span>Só na memória: some ao fechar a Ilha</span><button class="link-btn" id="clipClear">Limpar</button></footer>
+        </div>
       </section>
 
       <!-- Sistema -->
@@ -288,6 +303,17 @@
       <div class="al-text"><strong id="gmTitle">Você jogou</strong><span id="gmText">Que tal beber uma água? 💧</span></div>
       <button class="pill-btn primary" id="gmOk">OK</button>
     </div>
+
+    <!-- Avisos do dia a dia: fone conectou, download terminou, água, pausa, foco -->
+    <div class="ncard" id="notice">
+      <div class="gm-icon nt-icon" id="ntIcon"></div>
+      <div class="al-text"><strong id="ntTitle" data-no-i18n></strong><span id="ntText" data-no-i18n></span></div>
+      <button class="pill-btn hidden" id="ntAlt"></button>
+      <button class="pill-btn primary" id="ntOk">OK</button>
+    </div>
+
+    <!-- "Copiado": uma linha rapidinha -->
+    <div class="ntoast" id="toast"><span class="nto-icon" id="toIcon"></span><span class="nto-text" id="toText" data-no-i18n></span><span class="nto-prev" id="toPrev" data-no-i18n></span></div>
   </div>
   <!-- A segunda gota: com música e timer ao mesmo tempo, o timer sai da ilha e fica do lado. -->
   <div class="twin" id="twin"><button class="twin-body" id="twinBody"></button></div>
@@ -300,5 +326,6 @@
   <script src="island.js"></script>
   <script src="pet.js"></script>
   <script src="assistant.js"></script>
+  <script src="daily.js"></script>
 </body>
 </html>

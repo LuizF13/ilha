@@ -9,6 +9,7 @@ const assistant = require('./assistant');
 const support = require('./support');
 const L = require('./lang');
 const diag = require('./diag');
+const daily = require('./daily');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -551,6 +552,7 @@ ipcMain.handle('config:set', safe((_e, patch) => {
   applyBar();
   if (!cfg.hideFullscreen && away) { away = false; if (!hiddenByUser && parked) unpark(); sendIsland('away', false); }
   if (patch && ('weather' in patch || 'city' in patch)) wxFetch();
+  daily.configChanged(patch);
   broadcast('config', cfg);
   return { ...cfg, autoStart: autoStartOn(), packaged: app.isPackaged, version: app.getVersion() };
 }));
@@ -850,6 +852,7 @@ app.whenReady().then(() => {
   step('ilha', createIsland, 3);
   step('bandeja', createTray, 6);
   step('ajudante', () => media.start(), 3);
+  step('dia a dia', () => daily.start({ sendIsland, config, safe, media }));
   step('atualizações', setupUpdater);
   step('atalho', applyShortcut, 3);
   step('telas', () => { for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { diag.log('tela:', ev); placeIsland(); applyBar(); }); });

@@ -159,15 +159,21 @@
         if (!r.ok) return 'Não consegui abrir esse site.';
       } else if (c.name === 'change_setting') {
         const on = a.on === true || a.on === 'true';
-        const plain = { weather: 'weather', pet: 'pet', twin: 'twin', dodge: 'dodge', game_summary: 'gameSummary', timer_sound: 'timerSound', hover_expand: 'hoverExpand', show_seconds: 'showSeconds', hide_fullscreen: 'hideFullscreen', reserve_top: 'reserveTop', art_colors: 'artColors', auto_start: 'autoStart' };
+        const plain = { weather: 'weather', pet: 'pet', twin: 'twin', dodge: 'dodge', game_summary: 'gameSummary', timer_sound: 'timerSound', hover_expand: 'hoverExpand', show_seconds: 'showSeconds', hide_fullscreen: 'hideFullscreen', reserve_top: 'reserveTop', art_colors: 'artColors', auto_start: 'autoStart', bt_battery: 'btBattery', downloads: 'downloads', clipboard: 'clipboard' };
         let r;
         if (plain[a.setting]) r = await api.config.set({ [plain[a.setting]]: on });
+        else if (a.setting === 'water_reminder') r = await api.config.set({ remind: on ? 60 : 0 });
         else if (a.setting === 'effects') r = await api.config.set({ fx: on ? 'inside' : 'off' });
         else if (a.setting === 'season') r = await api.config.set({ season: on ? 'auto' : 'off' });
         else if (a.setting === 'wake_word') r = await A.set({ wake: on });
         else if (a.setting === 'voice_reply') r = await A.set({ talk: on });
         else return 'Não conheço essa configuração.';
         if (!r || !r.ok) return 'Não consegui fazer isso agora.';
+      } else if (c.name === 'start_focus') {
+        if (typeof window.focusStart !== 'function') return 'Não consegui fazer isso agora.';
+        window.focusStart(a.minutes);
+      } else if (c.name === 'stop_focus') {
+        cancelTimer();
       } else if (c.name === 'set_theme') {
         const r = await api.config.set({ theme: String(a.theme || '') });
         if (!r || !r.ok) return 'Não consegui fazer isso agora.';

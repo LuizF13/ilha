@@ -97,6 +97,10 @@ function paint() {
   $('gameSummary').checked = cfg.gameSummary !== false;
   $('twin').checked = cfg.twin !== false;
   $('dodge').checked = !!cfg.dodge;
+  $('btBattery').checked = cfg.btBattery !== false;
+  $('downloads').checked = cfg.downloads !== false;
+  $('clipboard').checked = cfg.clipboard !== false;
+  document.querySelectorAll('#remind button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(cfg.remind ?? 60)));
   $('weather').checked = !!cfg.weather;
   $('cityRow').classList.toggle('off', !cfg.weather);
   if (document.activeElement !== $('city')) $('city').value = cfg.city || '';
@@ -307,6 +311,10 @@ $('hideFullscreen').addEventListener('change', (e) => save({ hideFullscreen: e.t
 $('gameSummary').addEventListener('change', (e) => save({ gameSummary: e.target.checked }));
 $('twin').addEventListener('change', (e) => save({ twin: e.target.checked }));
 $('dodge').addEventListener('change', (e) => save({ dodge: e.target.checked }));
+$('btBattery').addEventListener('change', (e) => save({ btBattery: e.target.checked }));
+$('downloads').addEventListener('change', (e) => save({ downloads: e.target.checked }));
+$('clipboard').addEventListener('change', (e) => save({ clipboard: e.target.checked }));
+document.querySelectorAll('#remind button').forEach((b) => b.addEventListener('click', () => save({ remind: Number(b.dataset.v) })));
 $('weather').addEventListener('change', (e) => { save({ weather: e.target.checked }); if (e.target.checked && !$('city').value) $('city').focus(); });
 // Cidade do clima: salva ao terminar de digitar (Enter ou sair do campo).
 const saveCity = () => { const v = $('city').value.trim(); if (v !== (cfg.city || '')) { $('wxStatus').textContent = t('Buscando o tempo…'); save({ city: v }); } };

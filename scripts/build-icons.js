@@ -73,7 +73,14 @@ const WANT = {
   zip: 'zip-file-linear',
   dots: 'menu-dots-bold',
   minimize: 'minus-linear',
-  winClose: 'close-linear'
+  winClose: 'close-linear',
+  headphones: 'headphones-round-linear',
+  bluetooth: 'bluetooth-linear',
+  drop: 'waterdrop-linear',
+  stretch: 'stretching-round-linear',
+  target: 'target-linear',
+  clipboard: 'clipboard-text-linear',
+  downloadBold: 'download-minimalistic-bold'
 };
 
 // Marcas dos players mais comuns (monocromáticas, combinam com a ilha preta).

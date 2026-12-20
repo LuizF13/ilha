@@ -40,6 +40,9 @@ namespace IlhaDesk {
     // O app da frente ocupa o monitor inteiro? (Área de trabalho e barra de tarefas não contam.)
     [DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern uint PidOf(IntPtr h, out uint pid);
     // Id do processo da janela da frente (para saber se a tela cheia é um jogo ou um vídeo).
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    // Muda toda vez que alguém copia algo (texto, imagem, arquivo). Só o número: não lê o conteúdo.
+    public static uint ClipSeq() { return GetClipboardSequenceNumber(); }
     public static uint ForegroundPid() {
       uint pid = 0;
       try { PidOf(GetForegroundWindow(), out pid); } catch {}

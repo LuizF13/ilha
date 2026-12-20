@@ -32,6 +32,8 @@ const DEFAULTS = {
   btBattery: true,     // fone/controle sem fio conectou: mostra a bateria
   downloads: true,     // download grande: mostra que está baixando e avisa quando termina
   clipboard: true,     // copiou: "copiado" rapidinho e as últimas cópias (só na memória)
+  dance: true,         // a ilha pulsa de leve no ritmo da música
+  countdowns: [],      // contagem regressiva: [{ name, date: 'AAAA-MM-DD' }]
   remind: 60,          // lembrete de água/pausa a cada N minutos usando o PC (0 = desligado)        // brincadeira: a ilha desvia quando o mouse vem rápido demais
   weather: false,      // clima de verdade dentro da ilha (chuva, sol, noite...)
   city: ''             // cidade do clima (só o nome; nada de localização exata)
@@ -67,9 +69,10 @@ function setConfig(patch) {
   if ('dock' in patch && (patch.dock === 'top' || patch.dock === 'float')) next.dock = patch.dock;
   if ('offsetY' in patch) next.offsetY = Math.max(MIN_FLOAT, Math.min(MAX_FLOAT, Math.round(Number(patch.offsetY) || 0)));
   if ('player' in patch && typeof patch.player === 'string') next.player = patch.player || 'auto';
-  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'openAtLogin', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet', 'gameSummary', 'twin', 'dodge', 'weather', 'btBattery', 'downloads', 'clipboard']) if (k in patch) next[k] = !!patch[k];
+  for (const k of ['showSeconds', 'hoverExpand', 'autoStartAsked', 'openAtLogin', 'timerSound', 'reserveTop', 'hideFullscreen', 'glow', 'artColors', 'pet', 'gameSummary', 'twin', 'dodge', 'weather', 'btBattery', 'downloads', 'clipboard', 'dance']) if (k in patch) next[k] = !!patch[k];
   if ('lang' in patch && ['auto', 'pt-BR', 'en', 'es', 'fr', 'de', 'it'].includes(patch.lang)) next.lang = patch.lang;
   if ('season' in patch && ['auto', 'off'].includes(patch.season)) next.season = patch.season;
+  if ('countdowns' in patch && Array.isArray(patch.countdowns)) next.countdowns = patch.countdowns.filter((c) => c && typeof c.name === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(c.date))).slice(0, 5).map((c) => ({ name: c.name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 30) || 'Data especial', date: String(c.date) }));
   if ('remind' in patch && [0, 30, 45, 60, 90].includes(Number(patch.remind))) next.remind = Number(patch.remind);
   if ('petAfter' in patch && [1, 3, 5, 10].includes(Number(patch.petAfter))) next.petAfter = Number(patch.petAfter);
   if ('city' in patch && typeof patch.city === 'string') next.city = patch.city.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);

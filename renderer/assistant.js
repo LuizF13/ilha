@@ -159,7 +159,7 @@
         if (!r.ok) return 'Não consegui abrir esse site.';
       } else if (c.name === 'change_setting') {
         const on = a.on === true || a.on === 'true';
-        const plain = { weather: 'weather', pet: 'pet', twin: 'twin', dodge: 'dodge', game_summary: 'gameSummary', timer_sound: 'timerSound', hover_expand: 'hoverExpand', show_seconds: 'showSeconds', hide_fullscreen: 'hideFullscreen', reserve_top: 'reserveTop', art_colors: 'artColors', auto_start: 'autoStart', bt_battery: 'btBattery', downloads: 'downloads', clipboard: 'clipboard' };
+        const plain = { weather: 'weather', pet: 'pet', twin: 'twin', dodge: 'dodge', game_summary: 'gameSummary', timer_sound: 'timerSound', hover_expand: 'hoverExpand', show_seconds: 'showSeconds', hide_fullscreen: 'hideFullscreen', reserve_top: 'reserveTop', art_colors: 'artColors', auto_start: 'autoStart', bt_battery: 'btBattery', downloads: 'downloads', clipboard: 'clipboard', dance: 'dance' };
         let r;
         if (plain[a.setting]) r = await api.config.set({ [plain[a.setting]]: on });
         else if (a.setting === 'water_reminder') r = await api.config.set({ remind: on ? 60 : 0 });

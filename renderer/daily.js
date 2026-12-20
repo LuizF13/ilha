@@ -27,12 +27,14 @@
     wrap.style.setProperty('--nw', noticeW + 'px');
     if (mode === 'toast') setMode('compact');
     setMode('notice');
+    if (n.onShow) setTimeout(n.onShow, 250);
     if (api.diag) api.diag('aviso', n.kind || '');
     clearTimeout(noticeTm);
     noticeTm = setTimeout(() => closeNotice(), n.ms || 8000);
   }
   function closeNotice() {
     clearTimeout(noticeTm);
+    if (current && (current.kind === 'focus' || current.kind === 'cd') && window.petCheer) setTimeout(window.petCheer, 500);
     current = null;
     if (mode === 'notice') setMode('compact');
     setTimeout(nextNotice, 700);
@@ -179,4 +181,87 @@
       });
     }
   };
+
+  // ---------- A ilha dança com a música ----------
+  // Usa o nível de som real do app que está tocando (o mesmo das barrinhas): quando a batida sobe
+  // acima da média, a ilha dá um pulinho de leve. Só com a pílula fechada e a música tocando.
+  let env = 0, avg = 0;
+  function danceTick() {
+    let lvl = null;
+    if (cfg.dance !== false && mode === 'compact' && !awayNow && !drag.active) {
+      const s = chosen();
+      if (isPlaying(s)) lvl = levelFor(s);
+    }
+    if (lvl == null) {
+      if (env > 0.002) { env *= 0.75; wrap.style.setProperty('--beat', env.toFixed(3)); }
+      else if (wrap.classList.contains('dancing')) { env = 0; wrap.classList.remove('dancing'); wrap.style.removeProperty('--beat'); }
+      return;
+    }
+    wrap.classList.add('dancing');
+    avg = avg * 0.93 + lvl * 0.07;
+    const hit = Math.max(0, lvl - avg * 0.92) * 2.6;
+    env = Math.min(1, Math.max(hit, env * 0.8));
+    wrap.style.setProperty('--beat', env.toFixed(3));
+  }
+  setInterval(danceTick, 60);
+
+  // ---------- Contagem regressiva ----------
+  const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  // Dias até a data (se já passou este ano, conta para o ano que vem: aniversário, Natal...).
+  function daysTo(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const today = dayStart(new Date());
+    let t = new Date(y, m - 1, d);
+    if (t < today) { t = new Date(today.getFullYear(), m - 1, d); if (t < today) t = new Date(today.getFullYear() + 1, m - 1, d); }
+    return Math.round((t - today) / 86400000);
+  }
+  function nextCd() {
+    const list = Array.isArray(cfg.countdowns) ? cfg.countdowns : [];
+    let best = null;
+    for (const c of list) { const n = daysTo(c.date); if (!best || n < best.n) best = { ...c, n }; }
+    return best;
+  }
+  window.cdChip = function () {
+    const c = nextCd();
+    if (!c || c.n > 365) return null;
+    const txt = c.n === 0 ? tt('Hoje! 🎉') : c.n === 1 ? tt('Amanhã') : tt('{1} dias', c.n);
+    const w = Math.round(34 + txt.length * 7.4);
+    return { html: `<span class="c-cd" title="${esc(c.name)}">${icon('confetti')}${esc(txt)}</span>`, w };
+  };
+  function confetti() {
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const colors = ['#ff3d8b', '#ff9a3c', '#ffd23f', '#4ade80', '#38bdf8', '#a78bfa'];
+    for (let i = 0; i < 34; i++) {
+      const c = document.createElement('i');
+      c.style.left = (5 + Math.random() * 90) + '%';
+      c.style.background = colors[i % colors.length];
+      c.style.setProperty('--dx', Math.round(Math.random() * 120 - 60) + 'px');
+      c.style.setProperty('--rot', Math.round(Math.random() * 720 - 360) + 'deg');
+      c.style.animationDelay = Math.round(Math.random() * 350) + 'ms';
+      c.style.animationDuration = (1.3 + Math.random() * 0.9).toFixed(2) + 's';
+      box.appendChild(c);
+    }
+    wrap.appendChild(box);
+    setTimeout(() => box.remove(), 2800);
+  }
+  window.ilhaConfetti = confetti;
+  const CD_KEY = 'ilha.cd.festa';
+  function checkCdDay() {
+    const list = Array.isArray(cfg.countdowns) ? cfg.countdowns : [];
+    const today = new Date().toDateString();
+    let done; try { done = JSON.parse(localStorage.getItem(CD_KEY) || '{}'); } catch { done = {}; }
+    for (const c of list) {
+      if (daysTo(c.date) !== 0) continue;
+      const k = c.name + '|' + c.date;
+      if (done[k] === today) continue;
+      done[k] = today;
+      localStorage.setItem(CD_KEY, JSON.stringify(done));
+      notice({ kind: 'cd', icon: 'confetti', cls: 'party', title: tt('Hoje é {1}! 🎉', c.name), text: tt('O dia chegou. Aproveite!'), ms: 12000, onShow: confetti });
+    }
+  }
+  setTimeout(checkCdDay, 5000);
+  setInterval(checkCdDay, 30 * 60000);
+  if (api.config && api.config.on) api.config.on(() => setTimeout(checkCdDay, 300));
+
 })();

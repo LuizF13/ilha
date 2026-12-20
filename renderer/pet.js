@@ -54,6 +54,7 @@
     el.classList.remove('walk', 'run', 'look', 'sleep', 'dance');
     poses.filter(Boolean).forEach((p) => el.classList.add(p));
   }
+  const night = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
   const playingNow = () => { if (window.__petNoMusic) return false; try { return isPlaying(chosen()); } catch { return false; } };
 
   function comeOut() {
@@ -80,7 +81,7 @@
   function wander() {
     if (state !== 'out') return;
     // Muito tempo sozinho: deita e cochila (para de andar; só o "z" sobe de vez em quando).
-    if (Date.now() - outAt > 4 * 60000) { setPose('sleep'); return; }
+    if (Date.now() - outAt > (night() ? 40000 : 4 * 60000)) { setPose('sleep'); return; } // de madrugada, cochila logo
     // Com música tocando, fica pertinho da ilha balançando no ritmo.
     if (playingNow()) {
       setPose('dance');
@@ -151,6 +152,9 @@
     setTimeout(() => island.classList.remove('link-burst'), 1700);
     bump();
     if (mode === 'compact') {
+      // Humor: feliz com música tocando, com sono de madrugada.
+      eyes.classList.toggle('happy', playingNow());
+      eyes.classList.toggle('sleepy', !playingNow() && night());
       eyes.classList.add('on');
       setTimeout(() => eyes.classList.add('wink'), 1800); // já em casa, dá uma piscadinha para você
       setTimeout(() => eyes.classList.remove('wink'), 2350);
@@ -159,6 +163,20 @@
   }
 
   window.__pet = () => ({ state, x, outAt });
+  // Comemoração (fechou um jogo longo, terminou um foco, chegou o dia da contagem): olhinhos felizes pulando.
+  window.petCheer = function () {
+    if (cfg.pet === false || state !== 'home') return;
+    let tries = 0;
+    const go = () => {
+      if (mode !== 'compact') { if (++tries < 20) setTimeout(go, 500); return; }
+      eyes.classList.remove('sleepy', 'wink');
+      eyes.classList.add('happy', 'cheer', 'on');
+      setTimeout(() => eyes.classList.remove('cheer'), 2400);
+      setTimeout(() => eyes.classList.remove('on'), 4200);
+      setTimeout(() => eyes.classList.remove('happy'), 4700);
+    };
+    go();
+  };
   api.onPet((p) => {
     if (api.diag) api.diag('bichinho', p && p.out ? 'sai' : 'volta', 'estado=' + state, 'modo=' + mode);
     if (p && p.out) {

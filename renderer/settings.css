@@ -279,3 +279,13 @@ body.neon .card h2 { color: #ffd6e8; }
 body.neon .label > i[data-icon] { color: var(--neon-pink); }
 body.neon input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--neon-pink) var(--p, 20%), #3a2758 var(--p, 20%)); }
 body.neon .swatches button.active { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--neon-pink); }
+/* Contagem regressiva */
+.cd-list { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px 52px; }
+.cd-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--surface-alt); font-size: 13px; }
+.cd-item b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cd-item span { color: var(--mid); white-space: nowrap; }
+.cd-item button { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--mid); }
+.cd-item button:hover { background: rgba(127, 127, 127, 0.18); }
+.cd-add { display: flex; gap: 8px; align-items: center; margin: 0 0 12px 52px; flex-wrap: wrap; }
+.cd-add .ai-name { width: 170px; }
+.cd-add .cd-date { width: 150px; }

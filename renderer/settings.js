@@ -98,6 +98,8 @@ function paint() {
   $('twin').checked = cfg.twin !== false;
   $('dodge').checked = !!cfg.dodge;
   $('btBattery').checked = cfg.btBattery !== false;
+  $('dance').checked = cfg.dance !== false;
+  paintCountdowns();
   $('downloads').checked = cfg.downloads !== false;
   $('clipboard').checked = cfg.clipboard !== false;
   document.querySelectorAll('#remind button').forEach((b) => b.classList.toggle('active', Number(b.dataset.v) === Number(cfg.remind ?? 60)));
@@ -312,6 +314,34 @@ $('gameSummary').addEventListener('change', (e) => save({ gameSummary: e.target.
 $('twin').addEventListener('change', (e) => save({ twin: e.target.checked }));
 $('dodge').addEventListener('change', (e) => save({ dodge: e.target.checked }));
 $('btBattery').addEventListener('change', (e) => save({ btBattery: e.target.checked }));
+$('dance').addEventListener('change', (e) => save({ dance: e.target.checked }));
+// Contagem regressiva: lista de datas (até 5).
+function paintCountdowns() {
+  const list = Array.isArray(cfg.countdowns) ? cfg.countdowns : [];
+  const box = $('cdList');
+  box.innerHTML = '';
+  list.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'cd-item';
+    const [y, m, d] = c.date.split('-');
+    const name = document.createElement('b'); name.dataset.noI18n = ''; name.textContent = c.name;
+    const when = document.createElement('span'); when.textContent = `${d}/${m}/${y}`;
+    const del = document.createElement('button'); del.title = t('Remover'); del.textContent = '×';
+    del.onclick = () => save({ countdowns: list.filter((_, j) => j !== i) });
+    row.append(name, when, del);
+    box.appendChild(row);
+  });
+  $('cdAdd').disabled = list.length >= 5;
+}
+$('cdAdd').addEventListener('click', () => {
+  const name = $('cdName').value.trim();
+  const date = $('cdDate').value;
+  if (!name) { $('cdName').focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('cdDate').focus(); return; }
+  const list = Array.isArray(cfg.countdowns) ? cfg.countdowns : [];
+  save({ countdowns: [...list, { name, date }].slice(0, 5) });
+  $('cdName').value = ''; $('cdDate').value = '';
+});
 $('downloads').addEventListener('change', (e) => save({ downloads: e.target.checked }));
 $('clipboard').addEventListener('change', (e) => save({ clipboard: e.target.checked }));
 document.querySelectorAll('#remind button').forEach((b) => b.addEventListener('click', () => save({ remind: Number(b.dataset.v) })));

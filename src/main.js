@@ -10,6 +10,7 @@ const support = require('./support');
 const L = require('./lang');
 const diag = require('./diag');
 const daily = require('./daily');
+const gpu = require('./gpu');
 
 const ROOT = path.join(__dirname, '..');
 // A janela da ilha ocupa a faixa de cima da tela inteira e nunca muda de tamanho nem de forma:
@@ -413,6 +414,7 @@ function trackGame(fs, app) {
     if (fsEndTimer) { clearTimeout(fsEndTimer); fsEndTimer = null; } // voltou rapidinho (Alt+Tab): continua contando
     if (!fsSession) fsSession = { at: Date.now(), app: app || '' };
     else if (!fsSession.app && app) fsSession.app = app;
+    if (!NOT_GAMES.test(fsSession.app || '')) gpu.game(true); // conta a temperatura da placa durante o jogo
     return;
   }
   if (!fsSession || fsEndTimer) return;
@@ -421,15 +423,16 @@ function trackGame(fs, app) {
   fsEndTimer = setTimeout(() => {
     fsEndTimer = null;
     const s = fsSession; fsSession = null;
+    const g = gpu.game(false);
     if (!s) return;
     const ms = endAt - s.at;
     const min = Number(process.env.ILHA_GAME_MIN || 10) * 60000;
     diag.log('sessão em tela cheia', s.app, Math.round(ms / 60000) + ' min');
     if (ms < min || config().gameSummary === false || NOT_GAMES.test(s.app || '')) return;
-    sendIsland('game', { ms, app: s.app });
+    sendIsland('game', { ms, app: s.app, gpu: g });
   }, 6000);
 }
-if (process.env.ILHA_TEST_GAME) setTimeout(() => sendIsland('game', { ms: (2 * 60 + 14) * 60000, app: 'GTA5' }), 7000);
+if (process.env.ILHA_TEST_GAME) setTimeout(() => sendIsland('game', { ms: (2 * 60 + 14) * 60000, app: 'GTA5', gpu: { max: Number(process.env.ILHA_TEST_GAME) > 1 ? Number(process.env.ILHA_TEST_GAME) : 78, avg: 71 } }), 7000);
 
 // ---------- Brincadeira: a ilha foge do mouse ----------
 // Se o mouse vem muito rápido na direção dela, ela desvia para o lado e depois volta.
@@ -805,7 +808,7 @@ ipcMain.handle('sys:stats', safe(() => {
   lastCpu = now;
   let disk = null;
   try { const s = fs.statfsSync(process.env.SystemDrive ? process.env.SystemDrive + '\\' : 'C:\\'); disk = { total: s.blocks * s.bsize, free: s.bavail * s.bsize }; } catch { disk = null; }
-  return { cpu: total > 0 ? Math.round((1 - idle / total) * 100) : 0, totalMem: os.totalmem(), freeMem: os.freemem(), uptime: os.uptime(), disk };
+  return { cpu: total > 0 ? Math.round((1 - idle / total) * 100) : 0, totalMem: os.totalmem(), freeMem: os.freemem(), uptime: os.uptime(), disk, gpu: gpu.stats() };
 }));
 ipcMain.on('settings:close', () => settingsWin?.close());
 ipcMain.on('settings:minimize', () => settingsWin?.minimize());
@@ -887,4 +890,4 @@ process.on('unhandledRejection', (e) => { diag.log('ERRO (promessa):', String(e 
 
 app.on('window-all-closed', (e) => e.preventDefault()); // a ilha continua viva sem janelas abertas
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch { /* nada */ } });
-app.on('before-quit', () => { diag.log('saindo'); diag.flush(); quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); });
+app.on('before-quit', () => { diag.log('saindo'); diag.flush(); quitting = true; media.desk('bar off'); media.stop(); share.stopAll(); gpu.stop(); });

@@ -80,7 +80,9 @@ const WANT = {
   stretch: 'stretching-round-linear',
   target: 'target-linear',
   clipboard: 'clipboard-text-linear',
-  downloadBold: 'download-minimalistic-bold'
+  downloadBold: 'download-minimalistic-bold',
+  calendar: 'calendar-mark-linear',
+  confetti: 'confetti-minimalistic-linear'
 };
 
 // Marcas dos players mais comuns (monocromáticas, combinam com a ilha preta).

@@ -798,7 +798,7 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 :root[data-theme="neon"] .ilha-loader { --color-one: #ff9a3c; --color-two: #7c3aed; --color-three: #ff9a3c80; --color-four: #7c3aed80; --color-five: #ff3d8b40; }
 
 /* ---------- Resumo do jogo ---------- */
-.gamecard { width: 440px; height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; }
+.gamecard { width: 500px; height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; }
 .island:not([data-mode="game"]) .gamecard { opacity: 0; filter: blur(6px); transform: translateX(-50%) scale(0.9); pointer-events: none; transition-duration: 0.1s, 0.15s, 0.3s; }
 .island[data-mode="game"] .gamecard { transition-delay: 0.1s; }
 .gm-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
@@ -947,3 +947,21 @@ body.booting .wrap { opacity: 0; transform: translateX(var(--tx)) scale(0.4); }
 .t-mode { text-align: center; font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: -4px; letter-spacing: 0.02em; }
 .wrap.focusing { --accent: #2dd4bf; --accent-2: #6366f1; }
 .wrap.resting { --accent: #4ade80; --accent-2: #38bdf8; }
+#sysGpu.hot { color: #ff7a59; }
+.gamecard .al-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A ilha dança: pulinho de leve na batida. */
+.wrap.dancing .island { scale: calc(1 + var(--beat, 0) * 0.03) calc(1 + var(--beat, 0) * 0.07); transition: scale 0.07s linear; }
+/* Contagem regressiva na pílula */
+.c-cd { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.c-cd i[data-icon] { width: 15px; height: 15px; color: #ffd23f; }
+.nt-icon.party { background: linear-gradient(135deg, #ff3d8b, #ffd23f); }
+.confetti { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 9; }
+.confetti i { position: absolute; top: 18px; width: 7px; height: 11px; border-radius: 2px; opacity: 0; animation: confetti-fall 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; }
+@keyframes confetti-fall { 0% { opacity: 1; transform: translate(0, -10px) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx), 150px) rotate(var(--rot)); } }
+/* Humor do bichinho nos olhinhos da pílula */
+.pill-eyes.happy i { width: 11px; height: 7px; background: transparent; border: 2.6px solid #fff; border-bottom: 0; border-radius: 11px 11px 0 0; animation: none; margin-top: -3px; }
+.pill-eyes.sleepy i { animation: none; transform: scaleY(0.3); }
+.pill-eyes.sleepy::after { content: 'z'; position: absolute; right: 30%; top: 2px; font: 700 10px var(--font); color: #fff; opacity: 0.8; animation: petZ 2.6s steps(13, end) infinite; }
+.pill-eyes.cheer { animation: eyes-hop 0.45s ease-in-out 5; }
+@keyframes eyes-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }

@@ -787,6 +787,8 @@ async function refreshSys() {
   set('sysRam', ramPct, ramPct + '%');
   $('sysRamTxt').textContent = `Memória: ${gb(d.totalMem - d.freeMem)} de ${gb(d.totalMem)}`;
   if (d.disk) { const p = Math.round((1 - d.disk.free / d.disk.total) * 100); set('sysDisk', p, gb(d.disk.free) + ' livres'); }
+  $('sysGpuRow').classList.toggle('hidden', !d.gpu);
+  if (d.gpu) { set('sysGpu', d.gpu.util, `${d.gpu.util}% · ${d.gpu.temp}°C`); $('sysGpu').classList.toggle('hot', d.gpu.temp >= 83); }
   const h = Math.floor(d.uptime / 3600);
   const m = Math.floor((d.uptime % 3600) / 60);
   $('sysUp').textContent = `PC ligado há ${h ? h + ' h ' : ''}${m} min`;
@@ -811,7 +813,7 @@ let shapeTimer = null;
 function sizeFor(m) {
   if (m === 'expanded') return EXPANDED;
   if (m === 'alert') return ALERT;
-  if (m === 'game') return { w: 440, h: 76, r: 38 };
+  if (m === 'game') return { w: 500, h: 76, r: 38 };
   if (m === 'offer') return { w: 420, h: 76, r: 38 };
   if (m === 'voice') return { w: 460, h: 96, r: 44 };
   if (m === 'qr') return { w: 340, h: 388, r: 40 };
@@ -1458,9 +1460,13 @@ function renderCompact() {
   } else {
     left = s ? brandIcon(s.id) : icon('clock');
     center = `<span id="cClock">${clockText()}</span>`;
-    const temp = wxNow && wxNow.temp != null && !shelf.length ? `<span class="c-wx"><img src="weather/${wxIcon(wxNow)}.svg" alt="">${wxNow.temp}°</span>` : '';
+    let temp = wxNow && wxNow.temp != null && !shelf.length ? `<span class="c-wx"><img src="weather/${wxIcon(wxNow)}.svg" alt="">${wxNow.temp}°</span>` : '';
+    let extra = temp ? 58 : 0;
+    // Contagem regressiva: reveza com a temperatura a cada 8 s (ou fica sozinha).
+    const cd = !shelf.length && typeof window.cdChip === 'function' ? window.cdChip() : null;
+    if (cd && (!temp || Math.floor(Date.now() / 8000) % 2 === 1)) { temp = cd.html; extra = cd.w; }
     right = shelf.length ? `<span class="c-count">${icon('shelfBold')}${shelf.length}</span>` : temp;
-    w = (cfg.showSeconds ? 170 : 150) + (shelf.length ? 34 : temp ? 58 : 0);
+    w = (cfg.showSeconds ? 170 : 150) + (shelf.length ? 34 : extra);
     key = `idle|${s && s.id}|${cfg.showSeconds}|${shelf.length}|${temp}`;
   }
 
@@ -1549,13 +1555,16 @@ if (api.onGame) api.onGame((g) => {
   if (!g || awayNow || mode === 'alert') return;
   const name = gameName(g.app);
   $('gmTitle').textContent = name ? tt('Você jogou {1} de {2}', durText(g.ms), name) : tt('Você jogou {1}', durText(g.ms));
-  $('gmText').textContent = tt(g.ms >= 2 * 3600000 ? 'Hora de levantar, alongar e beber uma água 💧' : 'Que tal beber uma água? 💧');
+  const water = tt(g.ms >= 2 * 3600000 ? 'Hora de levantar, alongar e beber uma água 💧' : 'Que tal beber uma água? 💧');
+  // Placa de vídeo (NVIDIA): quente demais vira o recado principal; senão, só a temperatura máxima do lado.
+  $('gmText').textContent = g.gpu && g.gpu.max >= 85 ? tt('A placa de vídeo chegou a {1}°C. Deixe o PC respirar 🔥', g.gpu.max)
+    : g.gpu && g.gpu.max ? tt('Placa de vídeo chegou a {1}°C · beba uma água 💧', g.gpu.max) : water;
   if (api.diag) api.diag('resumo do jogo', name || g.app, durText(g.ms));
   setMode('game');
   clearTimeout(gameTimer);
   gameTimer = setTimeout(() => { if (mode === 'game') setMode('compact'); }, 15000);
 });
-$('gmOk').onclick = () => { clearTimeout(gameTimer); setMode('compact'); };
+$('gmOk').onclick = () => { clearTimeout(gameTimer); setMode('compact'); if (window.petCheer) setTimeout(window.petCheer, 500); };
 
 // ---------- Brincadeira: fugir do mouse ----------
 let dodgeTm = 0;

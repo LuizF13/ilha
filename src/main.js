@@ -76,6 +76,7 @@ function createIsland(quiet) {
   island.setIgnoreMouseEvents(true, { forward: true }); // até a página dizer onde está a pílula
   island.loadFile(path.join(ROOT, 'renderer', 'island.html'), quiet ? { query: { volta: '1' } } : undefined);
   island.webContents.on('did-finish-load', () => {
+    outSent = null; // página nova: manda de novo onde o mouse está
     island.webContents.setZoomFactor(config().scale);
     if (!parked) island.showInactive();
     applyIgnore(true); // mostrar a janela desfaz o "clique atravessa"; aplica de novo
@@ -489,6 +490,8 @@ async function wxFetch() {
 ipcMain.handle('weather:get', safe(() => lastWx));
 
 let lastAssert = 0;
+let outSince = 0;
+let outSent = null;
 function hitTest() {
   if (!islandOn()) return;
   const p = screen.getCursorScreenPoint();
@@ -500,8 +503,12 @@ function hitTest() {
   dodgeCheck(x, y);
   const overRect = hitRects.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
   const inside = overRect || Date.now() - hoverAt < 1200;
-  // O Windows às vezes desfaz o "aceitar clique" sozinho: reaplica o estado certo a cada meio segundo.
   const now = Date.now();
+  // A página às vezes não fica sabendo que o mouse saiu (saiu rápido para outra janela) e a ilha
+  // aberta não recolhia. Daqui sempre dá para saber onde o mouse está: avisa quando ele está longe.
+  if (overRect) { outSince = 0; if (outSent !== false) { outSent = false; sendIsland('pointer:out', false); } }
+  else { if (!outSince) outSince = now; if (now - outSince > 450 && outSent !== true) { outSent = true; sendIsland('pointer:out', true); } }
+  // O Windows às vezes desfaz o "aceitar clique" sozinho: reaplica o estado certo a cada meio segundo.
   if (inside === !ignoring && now - lastAssert < 500) return;
   lastAssert = now;
   if (process.env.ILHA_DEBUG && inside !== !ignoring) console.log('hit', inside, Math.round(x), Math.round(y), JSON.stringify(hitRects));

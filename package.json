@@ -1,7 +1,7 @@
 {
   "name": "ilha",
   "productName": "Ilha",
-  "version": "1.1.29",
+  "version": "1.1.30",
   "description": "Ilha - uma ilha dinâmica no topo da tela: música, timer, cronômetro e prateleira de arquivos.",
   "main": "src/main.js",
   "author": "Leve",

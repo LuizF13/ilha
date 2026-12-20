@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('ilha', {
   demo: () => ipcRenderer.send('island:demo'),
   onDemo: (fn) => on('demo', fn),
   onAway: (fn) => on('away', fn),
+  onPointerOut: (fn) => on('pointer:out', fn),
   onPet: (fn) => on('pet', fn),
   petDemo: () => ipcRenderer.send('island:petDemo'),
   seasonPreview: (k) => ipcRenderer.send('season:preview', k),

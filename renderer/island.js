@@ -886,9 +886,17 @@ function scheduleCollapse(ms = 350) {
       return;
     }
     if (keyboardOwner) { keyboardOwner.blur(); releaseKeyboard(); }
-    if ((mode === 'expanded' || mode === 'qr') && !island.matches(':hover') && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
+    if ((mode === 'expanded' || mode === 'qr') && (pointerOut || !island.matches(':hover')) && dragDepth === 0 && !drag.active && !demo.running) setMode('compact');
   }, ms);
 }
+// O app avisa quando o mouse está longe da ilha. Às vezes a página não recebe o "mouse saiu" (o mouse
+// foi rápido para outra janela) e continua achando que ele está em cima: a ilha aberta não recolhia.
+let pointerOut = false;
+if (api.onPointerOut) api.onPointerOut((out) => {
+  pointerOut = !!out;
+  if (pointerOut && mode === 'expanded') scheduleCollapse(300);
+  else if (!pointerOut) clearTimeout(collapseTimer);
+});
 function bump() { wrap.classList.remove('bump'); void wrap.offsetWidth; wrap.classList.add('bump'); }
 
 let lastPointerIn = Date.now();

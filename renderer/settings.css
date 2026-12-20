@@ -176,6 +176,7 @@ body.dark .brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
 #aiKeyState.ok { color: #16a34a; }
 
 /* Apoiar e suporte */
+.hidden { display: none !important; }
 .support-panel { padding: 4px 0 14px; }
 .pix { display: flex; gap: 16px; align-items: center; padding: 12px; border-radius: 14px; background: var(--canvas); }
 .pix img { width: 132px; height: 132px; border-radius: 10px; background: #fff; padding: 4px; image-rendering: pixelated; flex: none; }

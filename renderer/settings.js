@@ -194,6 +194,11 @@ async function loadSupport() {
   $('supportEmpty').classList.toggle('hidden', has);
   $('supportPix').classList.toggle('hidden', !sup.pix);
   if (sup.pix) $('pixQr').src = sup.pix.qr;
+  const isLink = !!(sup.pix && sup.pix.link);
+  $('pixBankTxt').classList.toggle('hidden', isLink);
+  $('pixCopy').classList.toggle('hidden', isLink);
+  $('pixLinkTxt').classList.toggle('hidden', !isLink);
+  $('pixOpen').classList.toggle('hidden', !isLink);
   $('supportLinks').innerHTML = sup.links.map((l, i) => `<button class="support-link" data-i="${i}"><b>${l.title.replace(/</g, '&lt;')}</b>${l.desc ? `<span>${l.desc.replace(/</g, '&lt;')}</span>` : ''}</button>`).join('');
   $('supportMail').classList.toggle('hidden', !sup.support.email);
 }
@@ -213,6 +218,7 @@ $('supportBtn').addEventListener('click', () => {
   if (open) loadSupport();
 });
 $('supportLinks').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && sup) api.support.open(sup.links[Number(b.dataset.i)].url); });
+$('pixOpen').addEventListener('click', () => { if (sup && sup.pix && sup.pix.link) api.support.open(sup.pix.link); });
 $('pixCopy').addEventListener('click', async () => { if (!sup || !sup.pix) return; await api.copyText(sup.pix.code); $('pixCopy').textContent = 'Copiado!'; setTimeout(() => { $('pixCopy').textContent = 'Copiar Pix copia e cola'; }, 2000); });
 $('supportIssue').addEventListener('click', () => api.support.open('https://github.com/LuizF13/ilha/issues/new'));
 $('supportMail').addEventListener('click', () => { if (sup && sup.support.email) api.support.mail(sup.support.email); });

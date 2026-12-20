@@ -39,6 +39,11 @@ async function get() {
     const code = pixPayload(pix.chave, pix.nome, pix.cidade);
     out.pix = { key: String(pix.chave), code, qr: await QRCode.toDataURL(code, { margin: 1, width: 220 }) };
   }
+  // "qr": { "url": "https://livepix.gg/..." }: QR Code de uma página de apoio (LivePix etc.), mostrado direto, sem botão.
+  const qr = data.qr || {};
+  if (!out.pix && /^https:\/\//.test(qr.url || '')) {
+    out.pix = { key: qr.url, code: qr.url, link: qr.url, qr: await QRCode.toDataURL(qr.url, { margin: 1, width: 220 }) };
+  }
   out.links = (Array.isArray(data.links) ? data.links : [])
     .filter((l) => l && /^https:\/\//.test(l.url || ''))
     .map((l) => ({ title: String(l.titulo || l.title || 'Apoiar').slice(0, 60), desc: String(l.descricao || '').slice(0, 120), url: l.url }));
